@@ -3822,7 +3822,7 @@ def k_nearest_neighbors(X, y, test_sample, k):
   - 感知机：只要能把训练样本正确分开即可，损失是所有误分类点到超平面的函数距离之和。解不唯一、依赖初始化，只保证“分对”，不追求分得好。
   - SVM：在正确分类的基础上要求间隔（margin）最大，即让最近的支持向量也尽可能远离超平面。解唯一、泛化更强；软间隔可容忍少量误分类，核技巧可处理非线性。
 
-  一句话：SVM ≈ 间隔最大化的感知机 + 正则项 + 核技巧。
+  SVM ≈ 间隔最大化的感知机 + 正则项 + 核技巧。
 
 
 - **One-class SVM？**
@@ -3919,21 +3919,6 @@ labels = np.array([0, 1, 2])  # 每个样本的真实标签
 # 计算 log-softmax 并交叉熵损失
 loss = cross_entropy_loss_from_logits(logits, labels)
 ```
-
-
-- **You are given a data set on cancer detection. You’ve build a classification model and achieved an accuracy of 96%. Why shouldn’t you be happy with your model performance? What can you do about it?**
-
-  If you have worked on enough data sets, you should deduce that cancer detection results in imbalanced data. In an imbalanced data set, accuracy should not be used as a measure of performance because 96% (as given) might only be predicting majority class correctly, but our class of interest is minority class (4%) which is the people who actually got diagnosed with cancer. Hence, in order to evaluate model performance, we should use Sensitivity (True Positive Rate), Specificity (True Negative Rate), F measure to determine class wise performance of the classifier. If the minority class performance is found to to be poor, we can undertake the following steps:
-
-  a. We can use undersampling, oversampling or SMOTE to make the data balanced.
-
-  b. We can alter the prediction threshold value by doing probability calibration and finding a optimal threshold using AUC-ROC curve.
-
-  c. We can assign weight to classes such that the minority classes getslarger weight.
-
-  d. We can also use anomaly detection.
-
-  Know more:Imbalanced Classification
 
 
 - **多分类问题如何转二分类方法？**
