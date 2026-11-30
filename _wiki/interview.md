@@ -4319,7 +4319,7 @@ def test(tree, x):
 
 - **为什么不能零初始化或常量初始化？**
 
-  if the neurons start with the same weights, then all the neurons will follow the same gradient, and will always end up doing the same thing as one another.
+  如果神经元的初始权重相同，那么所有神经元都会遵循相同的梯度，最终总是会做同样的事情。
 
 
 - **Xavier / He 初始化的目的是什么？**
