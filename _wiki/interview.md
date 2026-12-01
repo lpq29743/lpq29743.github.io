@@ -5968,7 +5968,7 @@ class GroupedQueryAttention(nn.Module):
 
 - **KDA（Kimi Delta Attention）**
 
-  Kimi Linear 核心模块。在 Gated DeltaNet 基础上把门控从"标量 / 头级"细化到 **channel-wise（逐通道）细粒度门控**——每个特征通道有独立遗忘率，记忆控制更精细、表达力更强。仍是线性注意力：固定大小状态、免 KV Cache，长上下文解码显存与速度优势显著（Kimi Linear 口径百万上下文解码最高提速约 **6.3×**）。实践中常与少量全注意力层混合使用。
+  Kimi Linear 核心模块。在 Gated DeltaNet 基础上把门控从"标量 / 头级"细化到 **channel-wise（逐通道）细粒度门控**——每个特征通道有独立遗忘率，记忆控制更精细、表达力更强。
 
 ##### Hybrid Attention
 
