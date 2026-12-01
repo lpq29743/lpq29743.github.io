@@ -8207,8 +8207,6 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - **Memory**：短期记忆（short-term，即 ICL 上下文）+ 长期记忆（long-term，外挂存储）；
   - **Tool**：调用外部 API / 检索 / 代码执行，突破模型自身边界。
 
-  相比传统方法，Agent 更重、更慢、可控性更差，但数据依赖低、能替换一些难以显式定义的流程；最常见的应用在 Web、软件工程、Research 和对话。
-
 - **Agent 的静态工作流和动态工作流有什么区别？**
 
   | 维度 | 静态工作流 | 动态工作流 |
