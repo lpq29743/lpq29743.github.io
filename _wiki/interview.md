@@ -5918,9 +5918,7 @@ class GroupedQueryAttention(nn.Module):
 
 - **DeepSeek Sparse Attention (DSA)**
 
-  **问题**：Dense attention 复杂度 $$O(L^2)$$，128K 上下文计算量巨大。
-
-  **核心思想**：根据 token 内容动态选择最相关的 top-k tokens 计算 attention，而非固定稀疏模式（如 sliding window）。
+  Dense attention 复杂度 $$O(L^2)$$，128K 上下文计算量巨大。DSA 根据 token 内容动态选择最相关的 top-k tokens 计算 attention，而非固定稀疏模式（如 sliding window）。
 
   **关键组件：Indexer**
   - 对每个 query token，计算它与所有 K/V tokens 的相关性分数
@@ -5934,25 +5932,10 @@ class GroupedQueryAttention(nn.Module):
      - Warm-up 阶段（1000 steps）：冻结 base model，只训练 indexer
      - Joint training（20B tokens）：联合训练 model + indexer
 
-  **关键发现**：
-  - 只需 20B tokens 的 adaptation 即可匹配 dense MLA 性能
-  - 长上下文中 **90% 的 attention entries 是冗余的**
-  - DSA 是 lossless 的（128K RULER 只差 0.35 分）
-  - 注意力计算减少 1.5-2×
-
-  **RL 训练的关键**：必须用 deterministic top-k operator（torch.topk），不能用 CUDA 的 non-deterministic 实现，否则训练-推理不一致导致 RL 崩溃（entropy 急剧下降）。同时 RL 阶段冻结 indexer 参数以加速训练并防止不稳定学习。
-
 
 - **IndexShare (GLM-5.2)**
 
-  **问题**：DSA 的 indexer 在每层都计算 top-k，1M 上下文下计算量仍然巨大。
-
-  **解决**：每 4 层共享一个 indexer
-  - Indexer 放在 4 层中的第 1 层
-  - Top-k indices 在后续 3 层复用
-  - 1M 上下文下**每 token FLOPs 降低 2.9×**
-
-  **在 MTP layer 的应用**：indexer 只在第 1 步计算，后续步复用 top-k indices。由于 IndexShare 的设计，后续步只能 attend 到 target model 的 hidden states（$$h_1$$ 到 $$h_4$$），不能看到 MTP layer 自身生成的 $$h_5$$，消除了训练-推理不一致。
+  DSA 的 indexer 在每层都计算 top-k，1M 上下文下计算量仍然巨大。GLM 5.2 提出每 4 层共享一个 indexer
 
 
 - **Compressed Sparse Attention 2 (CSA2)**
