@@ -6078,15 +6078,10 @@ def flash_attention_blocked(Q, K, V, block_size=64, mask=None):
 
   **1. 目标与规模**
   - 目标：建立通用语言能力（语法、语义、世界知识）
-  - 数据规模：极大（万亿级 token），5年内从 GPT-3 的 0.3T 增长到 LLaMA 4 的 40T（约 130x）
+  - 数据规模：极大（万亿级 token）
     - 小/中模型（1B-13B）：10~20T（Phi-4、Gemma 3）
     - 大模型（30B-100B）：15~36T（LLaMA 3.1、Qwen2.5）
     - 旗舰模型（100B+/MoE）：20~40T（LLaMA 4 Scout、Qwen3、DeepSeek V3）
-  - 远超 Chinchilla 最优（参数×20，即参数量乘以 20 倍为推荐 token 数）
-    - 推理经济学：训练一次推理无数次，小模型多 token 的推理成本远低于大模型少 token
-    - 数据质量提升：高质量数据每个 token 信息量大，模型需要更多 token 才能充分学习
-    - MoE 改变效率：总参数大但激活参数少，训练 ROI 更高
-  - Phi 的启示：1.3B 参数 + 高质量教科书数据（1B tokens）≈ 5B-10B 模型用普通数据，证明数据质量可弥补规模差距
 
   **2. 数据类型**
   - **通用文本**：Common Crawl（网页爬虫）、书籍、维基百科、学术论文
@@ -6102,11 +6097,6 @@ def flash_attention_blocked(Q, K, V, block_size=64, mask=None):
     - 过滤粒度：doc-level（整个文档保留/丢弃）vs token-level（文档内段落分别打分过滤，粒度更细）
   - **多语言处理**：Language Identification（语言识别），便于后续数据配比
   - **数据配比**：代码和数学通常需要比自然频率更高的采样比例（token 效率高但自然占比低）；配比取决于模型的目标能力结构
-
-  **4. 关键趋势**
-  - 合成数据辅助：数学/代码/专业领域用 LLM 生成补充
-  - 数据质量 > 数量：DeepSeek V3 强调“高质量且多样化”，Phi 系列用高质量合成数据
-  - MoE 改变 Token 效率：更多 token 训练更大总参数，推理激活参数少，训练 ROI 更高
 
 - **数据去污染（Decontamination）怎么做？**
 
@@ -6124,23 +6114,19 @@ def flash_attention_blocked(Q, K, V, block_size=64, mask=None):
   - **Copyright**：
     - 遵从 robots.txt 和 opt-out 机制
     - 训练数据溯源（记录每条数据的来源 URL 和爬取时间）
-    - 当前法律争议：NYT vs OpenAI、Getty vs Stability AI 等案例
-  - **GDPR**：right to be forgotten（如果某用户数据被要求删除，需要从训练集中移除并评估是否需要重新训练）；数据主体权利
   - **实践**：
     - 开源模型（LLaMA、Qwen）的 data governance 策略：公开数据来源、遵循 permissive license
     - 数据许可：只使用有明确许可的数据源（如 permissive license 的代码、CC-BY 许可的文本）
     - 合成数据的一个额外优势：天然不涉及隐私问题，因为是模型生成的
-  - **合规成本**：数据治理（清洗、溯源、许可审查）通常占整个数据pipeline 的 20-30% 成本，但不可省略
 
 - **数据配比（Data Mixing）有哪些系统性方法？**
 
-  - **为什么重要**：配比直接影响模型能力分布，某些能力（如 CoT reasoning）只在特定配比下涌现；错误的配比会导致模型偏科或能力缺失
+  配比直接影响模型能力分布，某些能力（如 CoT reasoning）只在特定配比下涌现；错误的配比会导致模型偏科或能力缺失
   - **系统性方法**：
     - **Grid Search**：在小模型上暴力搜索不同 domain 比例，选最优配比。简单直接，LLaMA 3 用的方法；搜索空间大时不可行
     - **DoReMi**（Google）：用 proxy model 动态调整 domain 权重，训练中实时优化配比；需要额外训练 proxy model
     - **DSIR**（Hashimoto 组）：基于 importance resampling 的方法，不需要 proxy model；依赖 domain 定义的准确性
     - **自适应采样**：训练中监控各 domain 的 loss，动态增加 loss 下降慢的 domain 的采样比例；在线调整，工程复杂
-    - **经验法则**：代码和数学 over-sample（比自然频率高），通用文本 under-sample；简单实用，作为 baseline
   - **实践经验**：
     - 代码和数学通常需要比自然频率更高的采样比例（token 效率高但自然占比低）
     - 配比调整要在小模型上先验证，再放大到全规模训练
@@ -6190,7 +6176,7 @@ def flash_attention_blocked(Q, K, V, block_size=64, mask=None):
 
 - **Mid-training 和 SFT 的数据怎么生成？**
 
-  都靠合成，但目标不同、合成的「粒度」也不同：Mid-training 合成**语料级能力原料**（保持 next-token prediction，让模型内化知识 / 推理），SFT 合成**指令级行为样本**（instruction-response，让模型模仿怎么回应）。
+  都靠合成，但目标不同、合成的粒度也不同：Mid-training 合成**语料级能力原料**（保持 next-token prediction，让模型内化知识 / 推理），SFT 合成**指令级行为样本**（instruction-response，让模型模仿怎么回应）。
 
   **Mid-training**（大规模、重质量过滤，本质是精选 + 增强的预训练语料）：
   - 按能力目标上采样高质量真实语料（数学 / 代码 / 推理 / 长上下文）。
@@ -6215,8 +6201,6 @@ def flash_attention_blocked(Q, K, V, block_size=64, mask=None):
     - 复杂样本（专业领域）：领域专家标注，质量高
     - 高风险样本（安全相关）：多人交叉标注 + 仲裁，确保准确
   - **Active Learning**：选择模型最不确定的样本优先标注，提高标注 ROI；避免标注大量"模型已经会的"样本（低信息增量）
-  - **标注者管理**：calibration session（校准会议）、golden set 测试（混入已知答案的样本检测标注质量）、持续监控标注者表现
-  - **与 RLHF/DPO 的关系**：偏好数据的质量瓶颈通常不在模型生成，而在标注一致性；标注不一致会导致 reward model 学不到清晰的偏好信号
 
 - **数据合成**
 
