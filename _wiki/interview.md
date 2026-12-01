@@ -7901,14 +7901,10 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **OPD 的优化形式用 GKD（KL 蒸馏）还是 PG（策略梯度）？**
 
-  同样是 on-policy 蒸馏，损失可以走两条路：
-
   | 方式 | 机制 | 特点 |
   |------|------|------|
-  | **GKD（Generalized KD，KL 形式）** | 在学生自采样轨迹上，最小化学生与老师分布的（reverse / 混合）KL | 稠密 token 级监督、方差低、稳定；本质是「让学生逐 token 逼近老师分布」 |
-  | **PG（Policy Gradient 形式）** | 把老师对学生轨迹的打分当 reward，走策略梯度（可叠加可验证 reward） | 稀疏、方差高，但能与 RL 的可验证奖励**统一到一个目标**，便于「蒸馏 + RL」混合 |
-
-  关系与选择：GKD 是 OPD 的**主流形式**（稠密、稳、省算力，正是「以 RL 1/10 算力达到相近效果」的来源）；PG 形式的价值在于能把蒸馏信号与结果奖励（ORM / verifier）**无缝拼进同一个策略梯度目标**，适合「边蒸馏边 RL」或需突破 teacher 上限的场景。GKD 里更常用 reverse-KL（mode-seeking）——它逼学生「只做老师会做的事」，避免 spread 到老师覆盖不到的低质量区，天然抑制幻觉与跑偏。
+  | **GKD（Generalized KD，KL 形式）** | 在学生自采样轨迹上，最小化学生与老师分布的（reverse / 混合）KL | 稠密 token 级监督、方差低、稳定；本质是让学生逐 token 逼近老师分布 |
+  | **PG（Policy Gradient 形式）** | 把老师对学生轨迹的打分当 reward，走策略梯度 | 稀疏、方差高，但能与 RL 的可验证奖励统一到一个目标，便于「蒸馏 + RL」混合 |
 
 
 - **MOPD（Multi-Teacher On-Policy Distillation，多教师在线策略蒸馏）**
