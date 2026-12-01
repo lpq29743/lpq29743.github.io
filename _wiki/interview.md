@@ -6534,13 +6534,6 @@ class LoRALinear(nn.Module):
   | 可解释性 | 差（不知道哪里好）| 好（知道各维度得分）|
   | 调试方向 | 难定位 | 明确（短板维度）|
 
-  **典型 Rubric 维度（以对话为例）：**
-  - 相关性（Relevance）
-  - 准确性（Accuracy）
-  - 流畅性（Fluency）
-  - 安全性（Safety）
-  - 有用性（Helpfulness）
-
 
 #### Compute & Precision
 
