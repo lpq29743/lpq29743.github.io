@@ -7877,7 +7877,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   | **RL**（outcome reward）| 稀疏——整条轨迹只有一个 reward，信用分配难（要靠 advantage / GAE / PRM 回传到 token）| 好——on-policy 自采样，训练即推理分布，无偏移 |
   | **OPD**（on-policy 蒸馏）| 稠密——老师对学生采样的每个 token 给 logits / reverse-KL 监督，信用分配明确 | 好——学生 on-policy 自采样，无偏移 |
 
-  **本质**：OPD 同时拿到 SFT 的「稠密 token 级监督」（credit assignment 好）和 RL 的「on-policy 无偏移」（无 exposure bias）——SFT 稠密但 off-policy 有偏移，RL on-policy 但奖励稀疏、难做信用分配，OPD 两者兼得。这正是它为什么能「以 RL 1/10 算力达到相近效果」：既有 RL 的探索与分布一致性，又有 SFT 的稠密监督，不必像 RL 那样从稀疏 reward 里艰难地反推每步贡献。**代价与定位**：OPD 的上限受 teacher 约束（学不出超过老师的策略），而 RL 靠可验证 reward 能突破 teacher——所以 OPD 常作 RL 之前的高效打底，或用于把大模型能力压进小模型（蒸馏），而非替代 RL 冲刺能力上限。
+  OPD 同时拿到 SFT 的「稠密 token 级监督」（credit assignment 好）和 RL 的「on-policy 无偏移」（无 exposure bias）——SFT 稠密但 off-policy 有偏移，RL on-policy 但奖励稀疏、难做信用分配，OPD 两者兼得。OPD 的上限受 teacher 约束（学不出超过老师的策略），而 RL 靠可验证 reward 能突破 teacher——所以 OPD 常作 RL 之前的高效打底，或用于把大模型能力压进小模型（蒸馏），而非替代 RL 冲刺能力上限。
 
 
 - **OPD 落地有哪些核心挑战？**
