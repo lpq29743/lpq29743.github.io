@@ -5385,7 +5385,7 @@ class RMSNorm(nn.Module):
 
   Engram 核心是把条件记忆作为与 MoE 条件计算互补的第二条稀疏轴。MoE 靠条件计算扩容，但 Transformer 没有原生的「知识查找」原语，只能用计算去低效地「模拟」检索（呼应 FFN as key-value memory：事实知识被塞进 FFN 权重、靠计算还原）。Engram 让参数「只被查找、不参与计算」，以每 token $$O(1)$$ 的成本扩容静态记忆。
 
-  实现（对经典 N-gram embedding 的现代化改造）**：
+  实现（对经典 N-gram embedding 的现代化改造）：
   - **Tokenizer 压缩**：把归一化后等价的 token（大小写 / 重音 / 空白，如 「The」/「the」/「THE」）合并到同一 id，压缩词表、提高记忆密度。
   - **多头哈希查找**：对每个 n-gram 阶用多个独立 hash head 做乘性-XOR 哈希，各 head 索引互不相交的 prime-sized bucket（避免二次碰撞），检索出的行拼成一个 memory 向量。
   - **门控融合**：查出的行是上下文无关的先验、可能含噪（哈希碰撞 / 多义），用 sigmoid gate 基于「已聚合全局上下文的 hidden state」与 key 的归一化点积来门控，残差注入 $$hidden + gate \times value$$；若记忆与当前上下文矛盾则门趋近 0 抑制它。
