@@ -5717,7 +5717,7 @@ class SelfAttentionWithKVCache(nn.Module):
 
 - **KV Cache 的发展历程？**
 
-  围绕上述 6 个维度，KV Cache 压缩主线如下（以 DeepSeek per-token global KV 为例，论文口径 V1 → V4.1-Flash 降低约 **437×**）：
+  围绕上述 6 个维度，KV Cache 压缩主线如下：
 
   | 时间 | 方法 | 主要维度 | 核心贡献 |
   |------|------|----------|----------|
@@ -5731,7 +5731,7 @@ class SelfAttentionWithKVCache(nn.Module):
   | 2024 | YOCO / CLA | 层数 | 只缓存一次 / 跨层共享 KV |
   | 2025 | DSA（DeepSeek-V3.2）| 序列 | indexer 动态 top-k 稀疏 |
   | 2026 | IndexShare（GLM-5.2）| 序列 / 计算 | 多层共享 indexer |
-  | 2026.9 | CED + CSA2 + FP4（DeepSeek-V4.1-Flash）| 层数 + 序列 + 精度 | 跨层复用 + 稀疏 + FP4，**890 B/token** |
+  | 2026.9 | CED + CSA2 + FP4（DeepSeek-V4.1-Flash）| 层数 + 序列 + 精度 | 跨层复用 + 稀疏 + FP4 |
 
 
 - **KV Cache 量化（精度维度）？**
