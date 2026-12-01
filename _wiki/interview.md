@@ -6569,15 +6569,13 @@ class LoRALinear(nn.Module):
 
 - **FLOPs 是什么？**
 
-  **定义与术语辨析**：
-
   | 写法 | 含义 | 量纲 | 典型用法 |
   |------|------|------|---------|
   | FLOPs（小 s） | Floating Point Operations，浮点运算**总次数** | 无量纲（次） | 模型/训练的计算量 |
   | FLOPS 或 FLOP/s（大 S） | Floating Point Operations Per **Second**，每秒浮点运算次数 | 次/秒 | 硬件算力峰值 |
   | MACs | Multiply-Accumulate，乘加次数 | 次 | CV / 卷积模型常用 |
 
-  三者关系：**1 MAC = 2 FLOPs**（一次乘 + 一次加）；`训练总 FLOPs ÷ (卡数 × 单卡 FLOPS × MFU) = 墙钟时间`。FLOPs 是要做多少活，FLOPS是每秒能干多少活。
+  三者关系：**1 MAC = 2 FLOPs**（一次乘 + 一次加）；`总 FLOPs ÷ (卡数 × 单卡 FLOPS × MFU) = 墙钟时间`。FLOPs 是要做多少活，FLOPS是每秒能干多少活。
 
   **基本单元**：一个 $$(m, k) \times (k, n)$$ 的矩阵乘，输出 $$mn$$ 个元素、每个需 $$k$$ 次乘加，故 $$MACs = mnk$$，$$FLOPs = 2mnk$$。所有估算都由这一条累加而来。
 
@@ -6593,14 +6591,14 @@ class LoRALinear(nn.Module):
   | FFN（非门控，两层） | $$h \to 4h \to h$$ | $$16h^2$$（门控 GLU 为 $$24h^2$$） |
   | 合计 | — | $$24h^2 + 4Th$$ |
 
-  注意 $$24h^2$$ 恰好是每层参数量 $$12h^2$$ 的 **2 倍**——这不是巧合，而是「每参数每 token 前向 2 FLOPs」的直接体现。
+  $$24h^2$$ 恰好是每层参数量 $$12h^2$$ 的 **2 倍**——这不是巧合，而是「每参数每 token 前向 2 FLOPs」的直接体现。
 
   **2N / 6N 法则**（$$N$$ 为参数量，$$D$$ 为训练 token 数）：
 
   - **前向 ≈ $$2N$$ FLOPs / token**。
   - **训练 ≈ $$6ND$$**：前向 $$2N$$ + 反向 $$4N$$。反向为什么是 2 倍：每个 `Y = X @ W` 在反传时要算两个梯度——对输入 `dX = dY @ W.T` 和对权重 `dW = X.T @ dY`，各是一次同规模矩阵乘。
   - **推理 ≈ $$2N$$ / token**，只走前向。
-  - 该近似**忽略了 attention 的 $$O(T^2)$$ 项**。长序列下误差变大，需加上 $$6 \times L \times 2Th \times D$$ 的修正（训练），这也是「上下文越长训练越贵」的量化来源。
+  - 该近似**忽略了 attention 的 $$O(T^2)$$ 项**。长序列下误差变大，需加上 $$6 \times L \times 2Th \times D$$ 的修正（训练），这也是上下文越长训练越贵的量化来源。
 
   **实例演算：7B 模型训 1T token 要多少卡时**（$$h = 4096, L = 32$$）
 
