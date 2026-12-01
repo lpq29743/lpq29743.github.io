@@ -5736,7 +5736,7 @@ class SelfAttentionWithKVCache(nn.Module):
 
 - **KV Cache 量化（精度维度）？**
 
-  把 KV 从 FP16 / BF16 降到更低比特存储，直接线性压缩显存（$$b$$：2 → 1 → 0.5 字节）。
+  把 KV 从 FP16 / BF16 降到更低比特存储，直接线性压缩显存。
 
   - **FP8 / INT8**：主流起点。K、V 分布不同（K 有离群值、V 较均匀），常分别采用不同量化粒度（如 K per-channel、V per-token）。代表：KVQuant、KIVI。
   - **FP4 / INT4**：更激进，通常需配合 **QAT（量化感知训练）** 才能保住精度。DeepSeek-V4.1-Flash 对 main KV 用 FP4（在 RoPE 之后量化），但对 **SWA（滑窗）KV 保留 FP8**——近处 token 对量化更敏感。
