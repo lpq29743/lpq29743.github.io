@@ -5099,7 +5099,7 @@ class TransformerBlock(nn.Module):
 
 - **Prefix LM 和 Causal LM 区别是什么？**
 
-  Causal LM 是单向的，只看左边上下文；Prefix LM 是半双向的，可以看整个 prefix 的信息（左侧上下文），预测后缀。
+  Causal LM 是单向的，只看左边上下文；Prefix LM 是半双向的，prefix 内部是双向建模的，基于 prefix 预测。
 
 
 - **为什么大部分 LLM 是 decoder-only？**
