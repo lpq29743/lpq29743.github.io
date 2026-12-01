@@ -8074,8 +8074,6 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **训练指标用什么工具记录和可视化？（TensorBoard / W&B / SwanLab / MLflow）**
 
-  上面三类监控指标（SFT / RL / OPD）落地时都要靠实验跟踪工具（experiment tracking）来记录、可视化和对比。核心能力大同小异——标量曲线、超参 config、系统指标、分布直方图、评测结果、artifact 版本管理——差异主要在部署形态与生态：
-
   | 工具 | 定位与特点 | 适用场景 |
   |------|-----------|---------|
   | TensorBoard | TF 生态自带、本地轻量、零云端依赖；多 run 对比与协作偏弱 | 本地调试、单机训练、不便联网的环境 |
@@ -8091,7 +8089,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - 分布直方图：权重 / 梯度 / 激活分布，诊断数值异常；
   - 评测结果与 artifact：benchmark 分数表、checkpoint / 数据集版本管理。
 
-  **实战取舍**：分布式训练下只在 rank0（或各 rank 分文件）记录，避免多进程重复写与竞争；日志按 step 间隔采样而非每步全量，平衡曲线精度与 IO / 显存开销；长跑任务要支持断网续传与离线同步（W&B offline、SwanLab 本地模式），避免网络抖动丢日志；多 run 对比时统一 metric 命名与 step 口径，否则曲线无法对齐。
+  分布式训练下只在 rank0（或各 rank 分文件）记录，避免多进程重复写与竞争；日志按 step 间隔采样而非每步全量，平衡曲线精度与 IO / 显存开销；长跑任务要支持断网续传与离线同步（W&B offline、SwanLab 本地模式），避免网络抖动丢日志；多 run 对比时统一 metric 命名与 step 口径，否则曲线无法对齐。
 
 
 - **训推不一致（Training-Inference Mismatch）是什么？**
