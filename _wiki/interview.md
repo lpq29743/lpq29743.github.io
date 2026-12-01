@@ -5747,10 +5747,10 @@ class SelfAttentionWithKVCache(nn.Module):
 
   不改模型结构，从推理系统层管理 KV 显存：
 
-  - **PagedAttention（vLLM）**：借鉴 OS 虚拟内存分页，把 KV 切成固定大小 block 按需分配，消除连续预留造成的碎片，显存利用率接近 100%，并支持 block 级共享。
+  - **PagedAttention（vLLM）**：借鉴 OS 虚拟内存分页，把 KV 切成固定大小 block 按需分配，消除连续预留造成的碎片，并支持 block 级共享。
   - **Prefix Cache / Prompt Cache**：多个请求共享相同前缀（如 system prompt）时复用其 KV，跳过重复 prefill。
   - **KV Offload / 分级存储**：把不常用的 KV 从 HBM 下沉到 CPU 内存 / SSD（如 LMCache），需要时再换回，用带宽换显存。
-  - **Persistent KV**：跨请求持久化保存 KV。DeepSeek-V4.1-Flash 借 CSA2 + CED 把 persistent KV 也压得很低（论文口径约为前代的 1/8）。
+  - **Persistent KV**：跨请求持久化保存 KV。DeepSeek-V4.1-Flash 借 CSA2 + CED 把 persistent KV 也压得很低。
 
 
 - **跨层共享 KV Cache（层数维度）？**
