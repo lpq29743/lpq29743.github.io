@@ -5951,8 +5951,6 @@ class GroupedQueryAttention(nn.Module):
 
   **FP4 KV 量化**：main KV 用 FP4（QAT，RoPE 之后量化）；SWA KV 对量化敏感，保留 FP8。
 
-  **效果**：per-token global KV cache 压到约 **890 bytes**（约为前代 V4-Flash 的 1/4），persistent KV 约为 V4 的 1/8；主干 552B MoE，主打 Agent 长上下文负载的降本。
-
 
 ##### Linear Attention
 
