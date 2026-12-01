@@ -6880,8 +6880,8 @@ class LoRALinear(nn.Module):
 
   - **知识蒸馏（KD）**：用教师模型指导学生训练，详见下两题。
   - **剪枝（Pruning）**：移除不重要的结构（层 / 头 / FFN 维度）。代表：**Sheared LLaMA**（结构化剪枝，剪到指定大小，仅需 3% 计算量）、**LLM-Pruner**（边剪边搜，无固定目标）。
-  - **量化（Quantization）**：降低精度（fp16 → int8/int4），详见「量化」条目。
-  - **Weight Subcloning**：把大模型权重裁剪重组为小模型初始化，无需教师在线，可达 4x 训练加速。
+  - **量化（Quantization）**：降低精度（fp16 → int8/int4）。
+  - **Weight Subcloning**：把大模型权重裁剪重组为小模型初始化，无需教师在线，可训练加速。
   - **参数共享**：跨层共享参数减少总量，如 ALBERT。
 
 
@@ -6908,7 +6908,7 @@ class LoRALinear(nn.Module):
 
 - **如何将小模型扩展为大模型？**
 
-  - **BERT2BERT / AKI 初始化**：用 Advanced Knowledge Initialization（函数保持原则）将小预训练模型扩展到大模型。宽度扩展（FFN/Attention 维度）+ 深度扩展（新增 Transformer 层），两阶段训练。BERT-base → BERT-large 可节省 45% 计算成本。
+  - **BERT2BERT / AKI 初始化**：用 Advanced Knowledge Initialization（函数保持原则）将小预训练模型扩展到大模型。宽度扩展（FFN/Attention 维度）+ 深度扩展（新增 Transformer 层），两阶段训练。BERT-base → BERT-large 可节省计算成本。
   - **LLaMA-Pro / Block Expansion**：在原有模型层间插入新的 Transformer 块，冻结原参数，只训练新块。避免灾难性遗忘，通用能力保持不下降，新领域能力显著提升。适用于领域适配场景。
   - **Weight Subcloning**：将小模型的权重复制到更大模型的对应位置，新增层随机初始化或从小模型插值得到，然后继续预训练。
   - **渐进式扩展**：逐步增加模型宽度和深度，每一步都进行继续预训练，避免突然扩大导致的训练不稳定。
