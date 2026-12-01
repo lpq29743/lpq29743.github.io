@@ -6525,8 +6525,6 @@ class LoRALinear(nn.Module):
 
   Rubric 评测是用**预定义的多维度评分标准**来评估模型输出的方法。
 
-  **与普通评测的区别：**
-
   | 维度 | 普通评测 | Rubric 评测 |
   |------|---------|------------|
   | 评分标准 | 模糊（"好/坏"）| 明确（多维度+档位描述）|
@@ -6634,13 +6632,13 @@ class LoRALinear(nn.Module):
 
   **架构层次**：
 
-```
-底层基座：Megatron-LM + DeepSpeed
-    ↓
-RLHF 上层应用：veRL / OpenRLHF
-    ↓
-微调专用工具：LLaMA-Factory / TRL / SWIFT
-```
+  ```
+  底层基座：Megatron-LM + DeepSpeed
+      ↓
+  RLHF 上层应用：veRL / OpenRLHF
+      ↓
+  微调专用工具：LLaMA-Factory / TRL / SWIFT
+  ```
 
   **发展趋势**：
   - 训推一体：Hybrid Engine，同一 GPU 切换训练/推理
