@@ -6645,7 +6645,6 @@ RLHF 上层应用：veRL / OpenRLHF
   **发展趋势**：
   - 训推一体：Hybrid Engine，同一 GPU 切换训练/推理
   - 异步化：Rollout 异步执行提升吞吐量
-  - MoE 原生支持：成为标配
 
 
 - **DataParallel（DP）和 DistributedDataParallel（DDP）区别**
