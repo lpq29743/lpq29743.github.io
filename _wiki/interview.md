@@ -7930,6 +7930,25 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   **优势**：各专家 teacher 可并行独立训练、互不干扰；学生一次蒸馏同时吸收多领域能力，避免逐项 RL 的反复遗忘；且支持 teacher-student 迭代共进化（学生变强后可反哺、再训出更强的 teacher）。
 
 
+- **OPSD（On-Policy Self-Distillation，在线策略自蒸馏）是什么？和 OPD 有什么区别？**
+
+  OPSD 是 OPD 的「teacher-free」变体：不依赖外部更强模型，而是让**同一个模型同时扮演 teacher 和 student**。关键在于给 teacher 一份 student 看不到的**特权上下文（privileged context）**——如 ground-truth 答案、参考解法 / 提示、「简洁作答」之类的额外指令、或更长的上下文——teacher 靠这份额外信息，在学生自己采样的 rollout 上逐 token 给出更优的分布。
+
+  **机制**：同一份权重 $$\theta$$ 跑两次 forward。记 student 分布 $$\pi_S = \pi_\theta(\cdot \mid x, y_{<t})$$（只看 prompt $$x$$），teacher 分布 $$\pi_T = \pi_\theta(\cdot \mid x, z, y_{<t})$$（额外看特权上下文 $$z$$）。student 先自采样回答 $$y$$，在 $$y$$ 的每个 token 上最小化 reverse KL、teacher 端停止梯度（sg）：$$\mathcal{L}(\theta) = \sum_t D_{\text{KL}}\big(\pi_S \parallel \text{sg}[\pi_T]\big)$$。本质是把「看着答案 / 提示才会的更优分布」蒸馏进「没看提示的自己」，让模型把上下文里的临时能力**内化进参数**——即 context distillation（上下文蒸馏）的 on-policy 版本，训完推理时不再需要喂特权信息。
+
+  **和 OPD 的区别**：
+
+  | 维度 | OPD | OPSD |
+  |------|-----|------|
+  | teacher 是谁 | 独立的外部更强模型 | 同一个模型自己（同一份权重） |
+  | teacher 优势从哪来 | 更大参数量 / 专项训练 | privileged context（特权上下文） |
+  | 要不要外部模型 | 要，且需 teacher logits 访问 | 不要，teacher-free |
+  | 学到的东西 | 把大模型能力压进小模型 | 把「有提示才会」内化成「没提示也会」 |
+  | 上限受限于 | teacher 的能力 | 「模型自己 + 特权信息」能达到的水平 |
+
+  **什么时候用**：没有更强的外部 teacher、或 teacher 是黑盒 API（拿不到 logits）、或师生思维路径差异大导致 OPD「学不动」时，OPSD 用「自己 + 特权信息」凭空造出一个更强的自己当老师；也适合想把 in-context 增益（few-shot 示例、答案、CoT 提示）固化进权重、从而省 context、降时延的场景。工程上它比 OPD 少见——多数 RL 框架内建的是需要外部 teacher 的 OPD，OPSD 得自己搭「同一模型双 forward + 特权上下文」的流水线。
+
+
 - **On-Policy Cross-Stage Distillation**
 
   **问题背景**：现代 LLM Post-Training 通常分多个 RL 阶段。但后续阶段训练时，模型会遗忘前面阶段学到的能力（灾难性遗忘）。
