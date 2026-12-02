@@ -8593,7 +8593,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **RAG 是什么？解决什么问题？**
 
-  RAG（Retrieval-Augmented Generation，检索增强生成）= 先从外部知识库检索相关片段、再拼进上下文让模型生成，把「参数化知识」换成「可热更新的外挂知识」。主要应用场景：
+  RAG（Retrieval-Augmented Generation，检索增强生成）= 先从外部知识库检索相关片段、再拼进上下文让模型生成，把参数化知识换成可热更新的外挂知识。主要应用场景：
 
   - LLM 知识过时（训练截止后的新信息）；
   - 幻觉问题（用检索到的权威资料约束生成）；
