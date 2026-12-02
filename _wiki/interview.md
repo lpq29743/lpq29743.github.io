@@ -8590,72 +8590,6 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
   多 Agent 协作的收益（多视角、并行、专业化）必须盖过成本（通信、协调、一致性维护、token 翻倍）。**能用单 Agent 解决就别为了协作而协作**——很多「多 Agent 辩论 / 投票」的提升，换个强模型单 Agent 也能达到，且更便宜、更好维护。
 
-- **代表性的 Agent Harness？**
-
-  - **Coding Harness**：Claude Code（Anthropic）、Codex（OpenAI）、Cursor、Aider、OpenHands、SWE-agent；国产代表 **ZCode**（智谱，深度适配 GLM）——能跑 shell、读写文件、调用服务，自主完成编码任务。
-  - **通用 / 个人 Agent**：OpenClaw，以 Heartbeat 主动调度 + SKILL.md 技能 + 消息平台交互为特色；**DeepSeek Harness（dsh）**（DeepSeek 开源、everything-is-a-plugin + Cordis 元框架，主打「Agent = Model + Harness」）。
-  - **Harness 内的"快决策"组件**：Jev（System One 模型），负责模型路由与危险动作分类，替代过去锁在闭源 Harness 里的分类器。
-
-
-- **Claude Code / Codex 这类顶级编码 Harness，技术上有哪些让人惊艳的设计？**
-
-  前沿模型的编码能力正在趋同，真正的护城河越来越不在模型本身，而在模型之外的 **Harness 工程质量**——这正印证 ACI 的判断：同一个模型换一套 Harness，任务成功率能差一大截。
-
-  **Claude Code（Anthropic，基于 v2.1.88 源码分析）**
-
-  - **「最小脚手架、最大操作 Harness」——AI 决策逻辑只占约 1.6%**：最反直觉的一点。绝大部分代码是确定性基础设施（权限检查、工具路由、上下文管理、错误恢复），真正的 AI 决策仅约 1.6%。它给模型充分的决策自由、用确定性代码兜住安全执行。惊艳在「克制」——不替模型做决定，只保障它决定的事能安全落地。
-  - **五层上下文压缩（逐层递增）**：把「上下文续命」做成精细流水线——预算裁剪（始终生效）→ 历史修剪 → 微压缩 → 上下文折叠 → 自动摘要。每轮模型调用前顺序评估、各层独立触发，力度从轻量裁剪到模型生成摘要逐级加重，而非粗暴截断。
-  - **七层权限、Deny-First（拒绝优先）**：工具预过滤、拒绝规则、权限模式、ML 分类器（Auto-Mode）、沙箱、恢复会话不继承旧权限、Hooks 拦截，任何一层都能单独否决。但也坦承权衡——用户实际批准了约 93% 的权限弹窗（审批疲劳），所以安全不能只靠人点「同意」，系统必须自带防护。
-  - **子智能体上下文隔离**：派 Sub-agent 做子任务时默认独立上下文窗口，隔离模式含进程内隔离（共享文件系统、上下文独立）与 git worktree 隔离（独立文件系统副本），完成只回传最终结果——用隔离对抗上下文膨胀与污染。
-  - **设计哲学「给 Agent 一台计算机」+ 文件系统即记忆**：核心只是 Agent Loop + 一套内置工具 + 上下文管理，把文件系统当作近乎无限的上下文 / 记忆；**Claude Agent SDK**把背后 Harness（loop / tools / context / permission / sub-agents / hooks）做成可编程库。
-
-  **Codex（OpenAI，codex-rs）**
-
-  - **一个内核、两副躯壳**：core 决策逻辑只此一份，本地形态与云端形态行为同源，隔离责任按形态就近下放——本地云端不漂移、任务可互相迁移。
-  - **沙箱 × 审批「双轴正交」（Codex 的灵魂）**：不用传统一维档位（suggest / auto-edit / full-auto），而是拆成两根正交轴——sandbox_mode（物理边界：read-only / workspace-write / danger-full-access）× approval_policy（何时停下问人：untrusted / on-request / never）。于是「物理只读但每步都汇报」和「能改工作区但绝不打断」都成了清晰的一格，而非含混的中间档。惊艳在把「自治度」这个被搅在一起的概念正确分解成两个独立维度。
-  - **OS 内核级沙箱，不靠应用自律**：约束 agent 派生的所有子进程（一条 make 拉起的脚本也逃不掉），no_new_privs 封死提权逃逸——隔离做在比应用更底层，不靠模型「自觉」。
-  - **默认断网 + 密钥两阶段（对抗提示注入的结构性护栏）**：云端容器分两个「态」——setup 阶段【有网·有密钥】装依赖，随后切断网络、移除密钥，agent 阶段【断网·无密钥】自治改代码跑测试，让「持有密钥的窗口」与「运行不可信生成代码的窗口」物理不重叠；Web 搜索还走缓存索引而非实时抓取（把「获取知识」与「打开外联通道」解耦），从结构上堵死注入的外泄面。
-
-  **共性成功模式**
-
-  | 模式 | 具体体现 |
-  |------|---------|
-  | Harness 质量 > 模型 | 模型编码能力趋同，差异化在 Harness（AI 逻辑仅约 1.6%）|
-  | 隔离压到比应用更底层 | OS 内核沙箱 / 托管容器，覆盖所有子进程，不靠模型自觉 |
-  | 用确定性代码约束不确定模型 | Deny-First、沙箱兜底、工具预过滤、错误反馈闭环 |
-  | 上下文是最稀缺资源 | 分层压缩、文件系统即外部记忆、子智能体隔离 |
-  | 安全是结构性设计而非事后审计 | 默认断网、密钥窗口不重叠、.git / .codex 只读防「解自己的锁」|
-
-  这些工具真正惊艳的不是「AI 更聪明了」，而是**用大量确定性工程把不确定的模型约束成可靠系统**。模型决定能力上限，Harness 决定这个上限能否稳定落到生产；当模型趋同，胜负手就从「练更强的模型」转到「造更好的 Harness」。
-
-
-- **DeepSeek Harness vs ZCode：两条不同的 Harness 路线？**
-
-  | 维度 | DeepSeek Harness（dsh）| ZCode（智谱）|
-  |------|------|------|
-  | 路线 | **插件化 / 可组合**：everything-is-a-plugin，能力靠插件生态扩展 | **模型-Harness 深度协同**：围绕 GLM 做定向优化，闭源但贴合自家模型 |
-  | 代表能力 | 一切皆插件、Web / Desktop 双形态、社区插件生态（dsh-plugin）| Goal 自驱闭环（设可验收目标→自动拆解 / 改码 / 跑测→未达标续跑）、Subagents、Remote Control（手机 / 微信 / 飞书远控桌面工作区，代码仍在桌面端跑）、闲时任务（低峰执行不扣积分）|
-
-
-- **OpenClaw**
-
-  **开箱即用的独立 Agent 应用**。
-  - **三层架构**：Tools（25+ 原子工具，JSON Schema 定义）/ Skills（SKILL.md 打包的高层工作流，约 65% 封装 MCP server）/ Integrations（Telegram、WhatsApp、Discord 等消息平台）。
-  - **Heartbeat 主动调度**：每 30 分钟自动唤醒，检查待办、处理消息、运行定时 Skill——区别于 LangChain / CrewAI 的被动反应式。
-  - **持久化记忆**：本地文件 + 每日日志 + Compaction（压缩旧上下文控 token），跨会话 / 重启自动保持。
-  - **局限**：权限 / 攻击面大（能浏览、执行代码、管文件、发消息，尤其社区 Skill）；部署配置复杂；SKILL.md 对复杂分支 / 重试 / 状态管理表达力有限。
-
-
-- **Jev（TypeSafe AI）**
-
-  TypeSafe AI 2026.09 发布的 **"System One" 模型**（对应卡尼曼"快思考"）：**不生成文本**，而是评估一个 state、返回 typed 答案 + 概率，供软件直接做快速结构化决策。
-  - **训练**：RLCD（reinforcement learning for calibrated decisions），输出校准概率。
-  - **性能**：分类任务上比同级 LLM 快约 200x、成本低约 400x。
-  - **三种问题类型**：Choice（多选，返回各选项概率 + 置信度）、Score（有序等级打分，返回连续分 + 分布 + 置信度）、Noul（yes/no，返回命题为真的概率）；一次请求可对同一 state 并行问多个问题。
-  - **在 Harness 中的角色**：Model Routing（按难度选快 / 强模型）、Auto Mode 护栏（tool 执行前分类并拦截危险动作）——把过去锁在 Claude / Codex / Cursor 闭源 Harness 里的"危险动作分类器"开放给所有 Agent。
-  - **定位**：不替代 LLM，而是补充——LLM 管开放式推理与生成，Jev 管沿途快速决策；LangChain 通过 TypeSafeClassifier / ModelRouterMiddleware / AutoModeMiddleware 集成。
-  - **和 CoT 的区别**：正好落在卡尼曼 System 1 / System 2 的两端。CoT 属 System 2「慢思考」——让 LLM 逐步显式推理、生成文本 token 链，能解开放式多步难题，代价是串行慢、贵，且不天然产出校准置信度；Jev 属 System 1「快思考」——不生成文本，一次评估即返回 typed 答案 + 校准概率，专为路由 / 危险动作分类 / 打分 / 是非这类沿途结构化快决策而生。一句话：CoT 用「想得久」换推理深度，Jev 用「想得少」换决策速度与可校准的置信度，二者互补而非替代。
-
 
 #### RAG & Knowledge
 
@@ -9356,8 +9290,6 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 ### Technique Report
 
-#### Model
-
 - **Qwen（阿里通义千问）**
 
   阿里巴巴的大模型系列，主线是"全尺寸开源 + 多语言（尤其中英）+ MoE + 专精模型矩阵"，是国产开源生态里覆盖面最广的系列之一。
@@ -9546,6 +9478,65 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - **几乎全合成数据训练**：用前沿推理模型蒸馏生成带 CoT 的数据，配合 **Rejection Sampling** 筛高质量样本、**Length Control** 抑制推理长度膨胀（避免过度思考）。
   - **中立对齐（neutrally-aligned）**：弱审查、不说教，减少过度拒答；数学等 benchmark 号称超过同级闭源模型。
   - 系列背景：Hermes 3（2024.08）是中立对齐的通用 instruct + tool-use 模型，强于长期上下文保持、多轮、角色扮演与 internal monologue。
+
+- **Claude Code / Codex 这类顶级编码 Harness，技术上有哪些让人惊艳的设计？**
+
+  前沿模型的编码能力正在趋同，真正的护城河越来越不在模型本身，而在模型之外的 **Harness 工程质量**——这正印证 ACI 的判断：同一个模型换一套 Harness，任务成功率能差一大截。
+
+  **Claude Code（Anthropic，基于 v2.1.88 源码分析）**
+
+  - **「最小脚手架、最大操作 Harness」——AI 决策逻辑只占约 1.6%**：最反直觉的一点。绝大部分代码是确定性基础设施（权限检查、工具路由、上下文管理、错误恢复），真正的 AI 决策仅约 1.6%。它给模型充分的决策自由、用确定性代码兜住安全执行。惊艳在「克制」——不替模型做决定，只保障它决定的事能安全落地。
+  - **五层上下文压缩（逐层递增）**：把「上下文续命」做成精细流水线——预算裁剪（始终生效）→ 历史修剪 → 微压缩 → 上下文折叠 → 自动摘要。每轮模型调用前顺序评估、各层独立触发，力度从轻量裁剪到模型生成摘要逐级加重，而非粗暴截断。
+  - **七层权限、Deny-First（拒绝优先）**：工具预过滤、拒绝规则、权限模式、ML 分类器（Auto-Mode）、沙箱、恢复会话不继承旧权限、Hooks 拦截，任何一层都能单独否决。但也坦承权衡——用户实际批准了约 93% 的权限弹窗（审批疲劳），所以安全不能只靠人点「同意」，系统必须自带防护。
+  - **子智能体上下文隔离**：派 Sub-agent 做子任务时默认独立上下文窗口，隔离模式含进程内隔离（共享文件系统、上下文独立）与 git worktree 隔离（独立文件系统副本），完成只回传最终结果——用隔离对抗上下文膨胀与污染。
+  - **设计哲学「给 Agent 一台计算机」+ 文件系统即记忆**：核心只是 Agent Loop + 一套内置工具 + 上下文管理，把文件系统当作近乎无限的上下文 / 记忆；**Claude Agent SDK**把背后 Harness（loop / tools / context / permission / sub-agents / hooks）做成可编程库。
+
+  **Codex（OpenAI，codex-rs）**
+
+  - **一个内核、两副躯壳**：core 决策逻辑只此一份，本地形态与云端形态行为同源，隔离责任按形态就近下放——本地云端不漂移、任务可互相迁移。
+  - **沙箱 × 审批「双轴正交」（Codex 的灵魂）**：不用传统一维档位（suggest / auto-edit / full-auto），而是拆成两根正交轴——sandbox_mode（物理边界：read-only / workspace-write / danger-full-access）× approval_policy（何时停下问人：untrusted / on-request / never）。于是「物理只读但每步都汇报」和「能改工作区但绝不打断」都成了清晰的一格，而非含混的中间档。惊艳在把「自治度」这个被搅在一起的概念正确分解成两个独立维度。
+  - **OS 内核级沙箱，不靠应用自律**：约束 agent 派生的所有子进程（一条 make 拉起的脚本也逃不掉），no_new_privs 封死提权逃逸——隔离做在比应用更底层，不靠模型「自觉」。
+  - **默认断网 + 密钥两阶段（对抗提示注入的结构性护栏）**：云端容器分两个「态」——setup 阶段【有网·有密钥】装依赖，随后切断网络、移除密钥，agent 阶段【断网·无密钥】自治改代码跑测试，让「持有密钥的窗口」与「运行不可信生成代码的窗口」物理不重叠；Web 搜索还走缓存索引而非实时抓取（把「获取知识」与「打开外联通道」解耦），从结构上堵死注入的外泄面。
+
+  **共性成功模式**
+
+  | 模式 | 具体体现 |
+  |------|---------|
+  | Harness 质量 > 模型 | 模型编码能力趋同，差异化在 Harness（AI 逻辑仅约 1.6%）|
+  | 隔离压到比应用更底层 | OS 内核沙箱 / 托管容器，覆盖所有子进程，不靠模型自觉 |
+  | 用确定性代码约束不确定模型 | Deny-First、沙箱兜底、工具预过滤、错误反馈闭环 |
+  | 上下文是最稀缺资源 | 分层压缩、文件系统即外部记忆、子智能体隔离 |
+  | 安全是结构性设计而非事后审计 | 默认断网、密钥窗口不重叠、.git / .codex 只读防「解自己的锁」|
+
+  这些工具真正惊艳的不是「AI 更聪明了」，而是**用大量确定性工程把不确定的模型约束成可靠系统**。模型决定能力上限，Harness 决定这个上限能否稳定落到生产；当模型趋同，胜负手就从「练更强的模型」转到「造更好的 Harness」。
+
+
+- **DeepSeek Harness vs ZCode：两条不同的 Harness 路线？**
+
+  | 维度 | DeepSeek Harness（dsh）| ZCode（智谱）|
+  |------|------|------|
+  | 路线 | **插件化 / 可组合**：everything-is-a-plugin，能力靠插件生态扩展 | **模型-Harness 深度协同**：围绕 GLM 做定向优化，闭源但贴合自家模型 |
+  | 代表能力 | 一切皆插件、Web / Desktop 双形态、社区插件生态（dsh-plugin）| Goal 自驱闭环（设可验收目标→自动拆解 / 改码 / 跑测→未达标续跑）、Subagents、Remote Control（手机 / 微信 / 飞书远控桌面工作区，代码仍在桌面端跑）、闲时任务（低峰执行不扣积分）|
+
+
+- **OpenClaw**
+
+  **开箱即用的独立 Agent 应用**。
+  - **三层架构**：Tools（25+ 原子工具，JSON Schema 定义）/ Skills（SKILL.md 打包的高层工作流，约 65% 封装 MCP server）/ Integrations（Telegram、WhatsApp、Discord 等消息平台）。
+  - **Heartbeat 主动调度**：每 30 分钟自动唤醒，检查待办、处理消息、运行定时 Skill——区别于 LangChain / CrewAI 的被动反应式。
+  - **持久化记忆**：本地文件 + 每日日志 + Compaction（压缩旧上下文控 token），跨会话 / 重启自动保持。
+  - **局限**：权限 / 攻击面大（能浏览、执行代码、管文件、发消息，尤其社区 Skill）；部署配置复杂；SKILL.md 对复杂分支 / 重试 / 状态管理表达力有限。
+
+
+- **Jev（TypeSafe AI）**
+
+  TypeSafe AI 2026.09 发布的 **"System One" 模型**（对应卡尼曼"快思考"）：**不生成文本**，而是评估一个 state、返回 typed 答案 + 概率，供软件直接做快速结构化决策。
+  - **训练**：RLCD（reinforcement learning for calibrated decisions），输出校准概率。
+  - **性能**：分类任务上比同级 LLM 快约 200x、成本低约 400x。
+  - **三种问题类型**：Choice（多选，返回各选项概率 + 置信度）、Score（有序等级打分，返回连续分 + 分布 + 置信度）、Noul（yes/no，返回命题为真的概率）；一次请求可对同一 state 并行问多个问题。
+  - **在 Harness 中的角色**：Model Routing（按难度选快 / 强模型）、Auto Mode 护栏（tool 执行前分类并拦截危险动作）——把过去锁在 Claude / Codex / Cursor 闭源 Harness 里的"危险动作分类器"开放给所有 Agent。
+  - **定位**：不替代 LLM，而是补充——LLM 管开放式推理与生成，Jev 管沿途快速决策；LangChain 通过 TypeSafeClassifier / ModelRouterMiddleware / AutoModeMiddleware 集成。
+  - **和 CoT 的区别**：正好落在卡尼曼 System 1 / System 2 的两端。CoT 属 System 2「慢思考」——让 LLM 逐步显式推理、生成文本 token 链，能解开放式多步难题，代价是串行慢、贵，且不天然产出校准置信度；Jev 属 System 1「快思考」——不生成文本，一次评估即返回 typed 答案 + 校准概率，专为路由 / 危险动作分类 / 打分 / 是非这类沿途结构化快决策而生。一句话：CoT 用「想得久」换推理深度，Jev 用「想得少」换决策速度与可校准的置信度，二者互补而非替代。
 
 
 ## Business
