@@ -8534,11 +8534,11 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
   **System prompt vs Skill**：判断标准是是否每轮必需 + 是否全局。每轮必需、所有任务都要遵守的，放 System prompt；只有特定任务才需要、且希望按需加载省上下文、可独立版本化复用的，做成 Skill。把大量专项流程都塞进 System prompt，会撑爆上下文、稀释模型注意力、且改一处影响全局——这正是 Skill 用渐进式披露要解决的问题。
 
-  **三者层层嵌套、常配合**：System prompt 定义主 Agent 的全局身份与规则，遇到专项流程时按需加载 Skill，遇到需隔离 / 并行的子任务时派 Sub-agent（Sub-agent 有自己的 system prompt、也能加载自己的 Skill）。System prompt 管始终是谁、守什么，Skill 管某类活怎么干，Sub-agent 管复杂活怎么拆、交给谁干。
+  System prompt 定义主 Agent 的全局身份与规则，遇到专项流程时按需加载 Skill，遇到需隔离 / 并行的子任务时派 Sub-agent（Sub-agent 有自己的 system prompt、也能加载自己的 Skill）。System prompt 管始终是谁、守什么，Skill 管某类活怎么干，Sub-agent 管复杂活怎么拆、交给谁干。
 
 - **「意图路由 + 子 Agent 分发」和「单 Agent + Skills」两种架构怎么选？**
 
-  两者都是让 Agent 系统应对多种意图 / 任务，但走了不同路子：前者靠 router 把请求**分发给专门的子 Agent**（分而治之、架构编排），后者靠**一个 Agent 按需加载不同 Skill**（一体多能、能力挂载）。本质是「用 Sub-agent 做架构扩展」vs「用 Skill 做能力扩展」。
+  两者都是让 Agent 系统应对多种意图 / 任务，但走了不同路子：前者靠 router 把请求**分发给专门的子 Agent**（分而治之、架构编排），后者靠**一个 Agent 按需加载不同 Skill**（一体多能、能力挂载）。本质是用 Sub-agent 做架构扩展 vs 用 Skill 做能力扩展。
 
   | 维度 | 意图路由 + 子 Agent 分发（多 Agent）| 单 Agent + Skills |
   |------|-----------------------------------|-------------------|
