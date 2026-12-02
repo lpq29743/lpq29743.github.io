@@ -8757,19 +8757,15 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **什么是结构化输出 / 约束解码？为什么是工具调用的地基？**
 
-  结构化输出（Structured Output）指让模型**严格按给定 schema**（如 JSON Schema）生成内容，而非自由文本。它是工具调用可靠的前提——工具参数必须是机器可解析的结构化数据。
+  结构化输出指让模型严格按给定 schema（如 JSON）生成内容，而非自由文本。它是工具调用可靠的前提——工具参数必须是机器可解析的结构化数据。
 
-  **实现方式**：
+  实现方式：
 
-  - **提示约束**：prompt 里要求「输出 JSON」——最简单但最不可靠，模型可能夹带解释文字、格式出错。
-  - **JSON Mode**：API 层保证输出是合法 JSON——解决「格式合法」，但不保证「符合你的 schema」（字段可能缺 / 错）。
-  - **约束解码（Constrained Decoding）**：解码时用 schema 约束每步 token 采样（grammar / FSM 掩码非法 token），**从机制上保证**严格符合 schema。代表：Outlines、llama.cpp GBNF、OpenAI Structured Outputs、vLLM guided decoding。
+  - 提示约束：prompt 里要求「输出 JSON」——最简单但最不可靠，模型可能夹带解释文字、格式出错。
+  - JSON Mode：API 层保证输出是合法 JSON——解决「格式合法」，但不保证「符合你的 schema」（字段可能缺 / 错）。
+  - 约束解码：解码时用 schema 约束每步 token 采样（grammar / FSM 掩码非法 token）。
 
-  **为什么是地基**：① **工具调用的参数**本质就是一次结构化输出——Function Calling / MCP 都依赖模型稳定产出「工具名 + 参数 JSON」，schema 不遵循就直接导致调用失败；② **下游解析**——Agent 要把模型输出喂给工具 / 代码，自由文本难以稳定解析，结构化输出消除了「解析失败」这一整类错误。
-
-  **与「静默修复」的关系**：约束解码是**事前预防**（从源头保证格式对），工具调用失败处理里的「LLM 输出静默修复」（工具名 / 参数 JSON 修复）是**事后补救**。强约束解码能大幅减少需要事后修复的情况，但开源 / 弱模型上两者常配合使用。
-
-  **取舍**：约束解码增加解码开销（每步算合法 token 掩码）、可能轻微影响生成质量（被 schema 束缚），但对工具调用 / 数据抽取这类「格式正确性 > 表达自由度」的场景，收益远大于成本。
+  与静默修复的关系：约束解码是事前预防，工具调用失败处理里的 LLM 输出静默修复（工具名 / 参数 JSON 修复）是事后补救。强约束解码能大幅减少需要事后修复的情况。
 
 - **MCP（Model Context Protocol）**
 
@@ -8784,10 +8780,8 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - LLM 整合所有信息生成最终回答
   - 最后将响应展示给用户
 
-  **本质**：Anthropic 提出的通信协议，让 AI 和外部工具之间有标准化的连接方式。
-
   **与 Function Calling 的关系**：
-  - MCP 不等于 Function Calling，它们解决的问题不同：Function Calling 解决“LLM 怎么调用工具”（调用格式），MCP 解决“AI 系统怎么连接各种工具”（连接生态）
+  - MCP 不等于 Function Calling，Function Calling 解决LLM 怎么调用工具（调用格式），MCP 解决 AI 怎么连接各种工具（连接生态）
   - MCP 内部可以用 Function Calling：MCP 负责传输，Function Calling 负责生成调用——两者在不同的层面，可以共存
   - Function Calling 是 LLM 的通用能力，可以在任何场景使用，不依赖 MCP
 
