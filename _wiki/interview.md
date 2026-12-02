@@ -8708,10 +8708,10 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
   检索决定“什么时候把什么捞回上下文”，是记忆真正生效的一环。
 
-  - **三因子打分（Generative Agents 经典）**：对每条候选记忆算 $$\text{score} = \alpha \cdot \text{recency} + \beta \cdot \text{importance} + \gamma \cdot \text{relevance}$$，其中 recency 用指数衰减（越近越高）、importance 由 LLM 打重要性分、relevance 用 embedding 与当前 query 的相似度，加权求和后取 top-k。
+  - **三因子打分**：对每条候选记忆算 $$\text{score} = \alpha \cdot \text{recency} + \beta \cdot \text{importance} + \gamma \cdot \text{relevance}$$，其中 recency 用指数衰减（越近越高）、importance 由 LLM 打重要性分、relevance 用 embedding 与当前 query 的相似度，加权求和后取 top-k。
   - **混合检索**：语义（embedding）+ 关键词（BM25，抓精确 ID / 符号）+ 实体 / 图匹配，融合成单一分数（Mem0 做法），召回更稳。
   - **元数据 / 时间裁剪**：先按 scope（user / agent / run）和时间范围缩小搜索空间再排序（LongMemEval 的 time-aware query expansion 即用时间约束剪枝）。
-  - **检索后的坑**：召回对了不等于用对——研究表明 Agent 常“误用检索到的记忆”（retrieved-but-misused）；还有 memory staleness（陈旧记忆被自信地当成现状），需冲突检测与新鲜度校验。
+  - **检索后的坑**：召回对了不等于用对；还有 memory staleness（陈旧记忆被自信地当成现状），需冲突检测与新鲜度校验。
 
 - **Agent Memory 如何管理遗忘？**
 
