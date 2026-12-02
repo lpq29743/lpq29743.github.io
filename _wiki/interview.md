@@ -8463,7 +8463,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **何时靠 Harness、何时靠 Model 优化 Agent？**
 
-  提升 Agent 能力有两个杠杆：**Harness 侧（training-free，不改权重）**——上下文工程、工具、Skill、workflow 编排、RAG、记忆；**Model 侧（training-based，改权重）**——SFT、RL、蒸馏。两者不是二选一，而是分工与先后。
+  提升 Agent 能力有：**Harness 侧（training-free，不改权重）**——上下文工程、工具、Skill、workflow 编排、RAG、记忆；**Model 侧（training-based，改权重）**——SFT、RL、蒸馏。两者不是二选一，而是分工与先后。
 
   | 维度 | Harness 侧（改上下文/工具） | Model 侧（改权重） |
   |------|---------------------------|-------------------|
@@ -8475,7 +8475,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
   先用 Harness 快速验证（Skill / prompt / RAG 能否解决）→ 到顶了（底座能力不够、prompt 压不住）再上 Model 侧训练。
 
-  Harness 承载越多，Model 就能越小。当知识可以外挂到 Harness（RAG 可热更新、可溯源），Model 只需内化有限的决策策略，就不必依赖最大的通用模型——可把所需能力**蒸馏进中小模型**，让推理成本、时延、部署规模降一个量级。这是用 Harness 换 Model 尺寸的技术选型：知识放 Harness、策略压进小 Model，专项场景即可用中小模型承载。
+  Harness 承载越多，Model 就能越小。当知识可以外挂到 Harness（RAG 可热更新、可溯源），Model 只需内化有限的决策策略，就不必依赖最大的通用模型——可把所需能力蒸馏进中小模型，让推理成本、时延、部署规模降一个量级。这是用 Harness 换 Model 尺寸的技术选型：知识放 Harness、策略压进小 Model，专项场景即可用中小模型承载。
 
 - **Skill / Prompt 和后训练（SFT/RL）怎么选？**
 
@@ -8532,9 +8532,9 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
   **何时用哪个**：**每轮都要、全局生效**的指令（角色、通用规则、安全 / 格式约束）→ System prompt；**特定任务才用、可复用、想省上下文**的标准流程 / 领域知识 → Skill；**上下文会相互污染的并行子任务**、或需**不同角色 / 工具 / 权限分工** → Sub-agent。
 
-  **System prompt vs Skill**：判断标准是「是否每轮必需 + 是否全局」。每轮必需、所有任务都要遵守的，放 System prompt；只有特定任务才需要、且希望按需加载省上下文、可独立版本化复用的，做成 Skill。把大量专项流程都塞进 System prompt，会撑爆上下文、稀释模型注意力、且改一处影响全局——这正是 Skill 用渐进式披露要解决的问题。
+  **System prompt vs Skill**：判断标准是是否每轮必需 + 是否全局。每轮必需、所有任务都要遵守的，放 System prompt；只有特定任务才需要、且希望按需加载省上下文、可独立版本化复用的，做成 Skill。把大量专项流程都塞进 System prompt，会撑爆上下文、稀释模型注意力、且改一处影响全局——这正是 Skill 用渐进式披露要解决的问题。
 
-  **三者层层嵌套、常配合**：System prompt 定义主 Agent 的全局身份与规则，遇到专项流程时按需加载 Skill，遇到需隔离 / 并行的子任务时派 Sub-agent（Sub-agent 有自己的 system prompt、也能加载自己的 Skill）。一句话区分：**System prompt 管「始终是谁、守什么」，Skill 管「某类活怎么干」，Sub-agent 管「复杂活怎么拆、交给谁干」**。
+  **三者层层嵌套、常配合**：System prompt 定义主 Agent 的全局身份与规则，遇到专项流程时按需加载 Skill，遇到需隔离 / 并行的子任务时派 Sub-agent（Sub-agent 有自己的 system prompt、也能加载自己的 Skill）。System prompt 管始终是谁、守什么，Skill 管某类活怎么干，Sub-agent 管复杂活怎么拆、交给谁干。
 
 - **「意图路由 + 子 Agent 分发」和「单 Agent + Skills」两种架构怎么选？**
 
