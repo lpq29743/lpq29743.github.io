@@ -9506,16 +9506,16 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   | 维度 | DeepSeek Harness（dsh）| ZCode（智谱）|
   |------|------|------|
   | 路线 | **插件化 / 可组合**：everything-is-a-plugin，能力靠插件生态扩展 | **模型-Harness 深度协同**：围绕 GLM 做定向优化，闭源但贴合自家模型 |
-  | 代表能力 | 一切皆插件、Web / Desktop 双形态、社区插件生态（dsh-plugin）| Goal 自驱闭环（设可验收目标→自动拆解 / 改码 / 跑测→未达标续跑）、Subagents、Remote Control（手机 / 微信 / 飞书远控桌面工作区，代码仍在桌面端跑）、闲时任务（低峰执行不扣积分）|
+  | 代表能力 | 一切皆插件、Web / Desktop 双形态、社区插件生态（dsh-plugin）| Goal 自驱闭环（设可验收目标→自动拆解/改码/跑测→未达标续跑）、Subagents、Remote Control（手机/微信/飞书远控，代码仍在桌面端跑）、闲时任务（低峰执行不扣积分）|
 
 
 - **OpenClaw**
 
   **开箱即用的独立 Agent 应用**。
-  - **三层架构**：Tools（25+ 原子工具，JSON Schema 定义）/ Skills（SKILL.md 打包的高层工作流，约 65% 封装 MCP server）/ Integrations（Telegram、WhatsApp、Discord 等消息平台）。
-  - **Heartbeat 主动调度**：每 30 分钟自动唤醒，检查待办、处理消息、运行定时 Skill——区别于 LangChain / CrewAI 的被动反应式。
+  - **三层架构**：Tools（25+ 原子工具，JSON Schema 定义）/ Skills（SKILL.md 打包的高层工作流）/ Integrations（Telegram、WhatsApp、Discord 等消息平台）。
+  - **Heartbeat 主动调度**：每 30 分钟自动唤醒，检查待办、处理消息、运行定时 Skill。
   - **持久化记忆**：本地文件 + 每日日志 + Compaction（压缩旧上下文控 token），跨会话 / 重启自动保持。
-  - **局限**：权限 / 攻击面大（能浏览、执行代码、管文件、发消息，尤其社区 Skill）；部署配置复杂；SKILL.md 对复杂分支 / 重试 / 状态管理表达力有限。
+  - **局限**：权限 / 攻击面大（能浏览、执行代码、管文件、发消息）；部署配置复杂；SKILL.md 对复杂分支 / 重试 / 状态管理表达力有限。
 
 
 - **Jev（TypeSafe AI）**
@@ -9525,8 +9525,8 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - **性能**：分类任务上比同级 LLM 快约 200x、成本低约 400x。
   - **三种问题类型**：Choice（多选，返回各选项概率 + 置信度）、Score（有序等级打分，返回连续分 + 分布 + 置信度）、Noul（yes/no，返回命题为真的概率）；一次请求可对同一 state 并行问多个问题。
   - **在 Harness 中的角色**：Model Routing（按难度选快 / 强模型）、Auto Mode 护栏（tool 执行前分类并拦截危险动作）——把过去锁在 Claude / Codex / Cursor 闭源 Harness 里的"危险动作分类器"开放给所有 Agent。
-  - **定位**：不替代 LLM，而是补充——LLM 管开放式推理与生成，Jev 管沿途快速决策；LangChain 通过 TypeSafeClassifier / ModelRouterMiddleware / AutoModeMiddleware 集成。
-  - **和 CoT 的区别**：正好落在卡尼曼 System 1 / System 2 的两端。CoT 属 System 2「慢思考」——让 LLM 逐步显式推理、生成文本 token 链，能解开放式多步难题，代价是串行慢、贵，且不天然产出校准置信度；Jev 属 System 1「快思考」——不生成文本，一次评估即返回 typed 答案 + 校准概率，专为路由 / 危险动作分类 / 打分 / 是非这类沿途结构化快决策而生。一句话：CoT 用「想得久」换推理深度，Jev 用「想得少」换决策速度与可校准的置信度，二者互补而非替代。
+  - **定位**：不替代 LLM，而是补充——LLM 管开放式推理与生成，Jev 管沿途快速决策。
+  - **和 CoT 的区别**：正好落在卡尼曼 System 1 / System 2 的两端。CoT 属 System 2「慢思考」——让 LLM 逐步显式推理、生成文本 token 链，能解开放式多步难题，代价是串行慢、贵，且不天然产出校准置信度；Jev 属 System 1「快思考」——不生成文本，一次评估即返回 typed 答案 + 校准概率，专为路由 / 危险动作分类 / 打分 / 是非这类沿途结构化快决策而生。CoT 用「想得久」换推理深度，Jev 用「想得少」换决策速度与可校准的置信度，二者互补而非替代。
 
 
 ## Business
