@@ -7951,7 +7951,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **On-Policy Cross-Stage Distillation**
 
-  **问题背景**：现代 LLM Post-Training 通常分多个 RL 阶段。但后续阶段训练时，模型会遗忘前面阶段学到的能力（灾难性遗忘）。
+  LLM Post-Training 通常分多个 RL 阶段。但后续阶段训练时，模型会遗忘前面阶段学到的能力（灾难性遗忘）。
 
   **传统方法的局限**：
   - 经验回放（混合前面阶段数据）：off-policy 数据分布与当前策略不一致
