@@ -8519,7 +8519,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **System prompt、Skill、Sub-agent 分别解决什么问题？何时用哪个？**
 
-  三者都是 Harness 给 Agent 注入指令 / 能力 / 编排的机制，但处在不同层次：**System prompt 是常驻上下文的全局指令层，Skill 是按需加载的可复用流程 / 知识层，Sub-agent 是独立上下文的任务编排层**。
+  System prompt 是常驻上下文的全局指令层，Skill 是按需加载的可复用流程 / 知识层，Sub-agent 是独立上下文的任务编排层。
 
   | 维度 | System prompt | Skill（技能）| Sub-agent（子 Agent）|
   |------|--------------|------------|---------------------|
@@ -8530,15 +8530,15 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   | 典型场景 | 人设 / 语气、全局安全与格式约束、每轮必守的规则、高频通用指令 | 固定流程（生成周报、代码审查规范）、领域知识注入、低频 / 长尾能力、需版本化维护的策略 | 长任务层级分解、可并行的独立子任务、需不同工具 / 权限 / 角色的分工（Orchestrator-workers、医疗分诊 / 诊断 / 药师）|
   | 改动影响 | 牵一发动全身、影响全局行为 | 不动模型、可插拔、可跨 Agent 复用 | 需设计编排逻辑与子 Agent 职责边界 |
 
-  **何时用哪个**：**每轮都要、全局生效**的指令（角色、通用规则、安全 / 格式约束）→ System prompt；**特定任务才用、可复用、想省上下文**的标准流程 / 领域知识 → Skill；**上下文会相互污染的并行子任务**、或需**不同角色 / 工具 / 权限分工** → Sub-agent。
+  每轮都要、全局生效的指令（角色、通用规则、安全 / 格式约束）→ System prompt；特定任务才用、可复用、想省上下文的标准流程 / 领域知识 → Skill；上下文会相互污染的并行子任务、或需不同角色 / 工具 / 权限分工 → Sub-agent。
 
   **System prompt vs Skill**：判断标准是是否每轮必需 + 是否全局。每轮必需、所有任务都要遵守的，放 System prompt；只有特定任务才需要、且希望按需加载省上下文、可独立版本化复用的，做成 Skill。把大量专项流程都塞进 System prompt，会撑爆上下文、稀释模型注意力、且改一处影响全局——这正是 Skill 用渐进式披露要解决的问题。
 
   System prompt 定义主 Agent 的全局身份与规则，遇到专项流程时按需加载 Skill，遇到需隔离 / 并行的子任务时派 Sub-agent（Sub-agent 有自己的 system prompt、也能加载自己的 Skill）。System prompt 管始终是谁、守什么，Skill 管某类活怎么干，Sub-agent 管复杂活怎么拆、交给谁干。
 
-- **「意图路由 + 子 Agent 分发」和「单 Agent + Skills」两种架构怎么选？**
+- **意图路由 + 子 Agent 分发和单 Agent + Skills两种架构怎么选？**
 
-  两者都是让 Agent 系统应对多种意图 / 任务，但走了不同路子：前者靠 router 把请求**分发给专门的子 Agent**（分而治之、架构编排），后者靠**一个 Agent 按需加载不同 Skill**（一体多能、能力挂载）。本质是用 Sub-agent 做架构扩展 vs 用 Skill 做能力扩展。
+  两者都是让 Agent 系统应对多种意图 / 任务，但走了不同路子：前者靠 router 把请求分发给专门的子 Agent，后者靠一个 Agent 按需加载不同 Skill。本质是用 Sub-agent 做架构扩展 vs 用 Skill 做能力扩展。
 
   | 维度 | 意图路由 + 子 Agent 分发（多 Agent）| 单 Agent + Skills |
   |------|-----------------------------------|-------------------|
