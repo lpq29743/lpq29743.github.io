@@ -8740,10 +8740,10 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
   | 基准 | 考什么 | 特点 |
   |------|--------|------|
-  | **LongMemEval** | 长期交互记忆五大能力：信息抽取、多会话推理、知识更新、时序推理、拒答（abstention） | 500 题，大海捞针式带时间戳历史；S（~115k token / 40 会话）、M（~500 会话）、oracle 三档 |
+  | **LongMemEval** | 长期交互记忆五大能力：信息抽取、多会话推理、知识更新、时序推理、拒答（abstention） | 500 题，大海捞针式带时间戳历史 |
   | **LongMemEval-V2** | agentic 场景下的长期记忆 | 从“聊天助手”扩展到“Agent 上下文” |
-  | **LoCoMo** | 超长对话的检索式问答 | 检索导向；Mem0 与 Letta 曾就其跑分口径公开争议 |
-  | **Letta Memory Benchmark** | 记忆管理能力（非单纯检索） | 动态即时生成记忆交互，固定框架与工具、只变模型，做 apples-to-apples 对比 |
+  | **LoCoMo** | 超长对话的检索式问答 | 检索导向 |
+  | **Letta Memory Benchmark** | 记忆管理能力（非单纯检索） | 动态即时生成记忆交互，固定框架与工具、只变模型 |
 
 #### Tools & Protocols
 
@@ -8754,8 +8754,6 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 - **Function Calling**
 
   通过微调或架构优化，赋予模型生成结构化指令（如 JSON）的能力。Function Calling 没有统一标准，需要开发者根据特定的模型和工具书写特定的适配代码。此外，Function Calling 中，函数定义与对话 Prompt 有着强耦合关系，后续升级改造工具会连带需要对 Prompt/代码进行调整。Function Calling 不负责执行和管理工具，只生成指令，执行由开发者额外处理。
-
-  **本质**：LLM 的内置能力，让模型能生成结构化的工具调用。
 
 - **什么是结构化输出 / 约束解码？为什么是工具调用的地基？**
 
