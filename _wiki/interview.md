@@ -5112,6 +5112,34 @@ class TransformerBlock(nn.Module):
 
   **建模能力**：双向 attention 的注意力矩阵因为是 n * d 与 d * n 的矩阵相乘，理论上最大秩只能为 min(n, d)，而一般 n 远大于 d，所以 n * n 的注意力矩阵容易退化成低秩状态，而 causal attention 的注意力矩阵是下三角矩阵，其秩为对角线上非零的个数，因为 softmax 输出为正，因此必然是满秩的，建模能力更强。
 
+
+- **Loop Transformer（循环 Transformer / recurrent-depth）是什么？为什么最近很火？**
+
+  传统 Transformer 靠**堆叠独立参数的层**来增加计算深度；Loop Transformer（又叫 recurrent-depth Transformer）则**反复应用同一组权重共享的层 / 块**来精炼 hidden state，以此「借」出计算深度。形式化：$$h_0 = P(x),\ h_{r+1} = F_\theta(h_r)\ (r=0,\dots,R-1),\ \hat{y} = G(h_R)$$，其中 recurrent core $$F_\theta$$ 的参数 $$\theta$$ 在各次迭代间**共享**，只有 hidden state 在更新（$$P / G$$ 是可选的输入 / 输出边界模块）。
+
+  - **核心思想**：把「计算深度」与「不同层的数量」解耦——一个 $$k$$ 层模块循环 $$R$$ 轮，计算量相当于 $$k \times R$$ 层，却只需存 $$k$$ 层权重。于是能**用计算时间换更深的推理能力、参数量不随深度增长**；更关键的是深度可在**推理时灵活调节**（多循环几轮 = 多想一会儿），天然对接 test-time compute scaling 与 latent reasoning（在隐空间里迭代，而非把思维链显式吐成 token）。
+
+  - **发展脉络**：
+
+    | 时间 | 工作 | 要点 |
+    |------|------|------|
+    | 2018 | Universal Transformer | 深度方向反复执行共享权重层 + ACT（自适应计算时间）决定循环次数，理论雏形 |
+    | 2020 | ALBERT | 跨层权重共享，主要为省参数 |
+    | 2025 | Huginn | 4 层 recurrent core 从头训；同一 checkpoint 推理时循环数 8→16→32，HellaSwag 准确率 58.5→64.7→65.2（边际递减）|
+    | 2025 | MoR（Mixture-of-Recursions）| token 级自适应分配循环深度（token-choice / expert-choice 路由），按 token 难度决定多想几轮 |
+    | 2025 | Relaxed Recursive Transformer | strict 全共享 + 每轮专属 low-rank 修正（relaxed sharing），兼顾共享与逐轮差异 |
+    | 2026 | Ouro | 学习 exit 概率 + Q-exit 规则自适应早退，中间步也监督 |
+    | 2026-11 | GLM-5.4（智谱）| 首个采用 Loop Transformer 的生产级模型；OpenAI 亦被报道在探索 recurrent depth |
+
+  - **三个设计维度（架构 / 训练 / 推理，彼此耦合）**：
+
+    - **架构**：recurrence 结构（循环哪些层、顺序、频率）、参数共享方式（strict 全共享 vs relaxed 加逐轮专属参数）、信息流（Huginn 每轮回灌原始输入、MeSH 额外维护跨轮 memory buffer）。
+    - **训练**：可从零训，也可由 pretrained 的非共享模型转换而来；训练时暴露固定还是可变循环深度；监督放哪（只监督最后一轮 vs 中间轮也加 next-token 监督，即 deep supervision）；参数共享使多轮梯度**累积到同一组参数**，影响优化稳定性（DeepLoop 专门处理）。
+    - **推理**：循环深度预先固定还是自适应分配；停止准则与输出选择（early exit，但「选早退出的输出」不等于「真省了算力」——后续轮若已执行就没省到）；执行效率取决于 KV cache 策略与调度（如 continuous depth batching 动态填充已退出的 batch 位置）。
+
+  - **关键取舍**：参数共享提升的是**下游推理**能力，不必然改善**语言建模** perplexity——Saunshi 2025 在同等 token、同等执行深度下，looped（12 层跑 2 次）数学题准确率 34.3 高于 untied 的 29.3，但 val perplexity 反而更差（7.90 vs 7.40）；推理时增深收益递减；减少迭代也不必然等比例省显存 / 延迟。
+
+
 #### Position Encoding
 
 
