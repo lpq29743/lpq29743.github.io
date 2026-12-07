@@ -5113,11 +5113,9 @@ class TransformerBlock(nn.Module):
   **建模能力**：双向 attention 的注意力矩阵因为是 n * d 与 d * n 的矩阵相乘，理论上最大秩只能为 min(n, d)，而一般 n 远大于 d，所以 n * n 的注意力矩阵容易退化成低秩状态，而 causal attention 的注意力矩阵是下三角矩阵，其秩为对角线上非零的个数，因为 softmax 输出为正，因此必然是满秩的，建模能力更强。
 
 
-- **Loop Transformer（循环 Transformer / recurrent-depth）是什么？为什么最近很火？**
+- **Loop Transformer 是什么？**
 
-  传统 Transformer 靠**堆叠独立参数的层**来增加计算深度；Loop Transformer（又叫 recurrent-depth Transformer）则**反复应用同一组权重共享的层 / 块**来精炼 hidden state，以此「借」出计算深度。形式化：$$h_0 = P(x),\ h_{r+1} = F_\theta(h_r)\ (r=0,\dots,R-1),\ \hat{y} = G(h_R)$$，其中 recurrent core $$F_\theta$$ 的参数 $$\theta$$ 在各次迭代间**共享**，只有 hidden state 在更新（$$P / G$$ 是可选的输入 / 输出边界模块）。
-
-  - **核心思想**：把「计算深度」与「不同层的数量」解耦——一个 $$k$$ 层模块循环 $$R$$ 轮，计算量相当于 $$k \times R$$ 层，却只需存 $$k$$ 层权重。于是能**用计算时间换更深的推理能力、参数量不随深度增长**；更关键的是深度可在**推理时灵活调节**（多循环几轮 = 多想一会儿），天然对接 test-time compute scaling 与 latent reasoning（在隐空间里迭代，而非把思维链显式吐成 token）。
+  传统 Transformer 靠堆叠独立参数的层来增加计算深度；Loop Transformer 则反复应用同一组权重共享的层/块来精炼 hidden state，以此借出计算深度。形式化：$$h_0 = P(x),\ h_{r+1} = F_\theta(h_r)\ (r=0,\dots,R-1),\ \hat{y} = G(h_R)$$，其中 recurrent core $$F_\theta$$ 的参数 $$\theta$$ 在各次迭代间共享，只有 hidden state 在更新（$$P / G$$ 是可选的输入 / 输出边界模块）。把计算深度与不同层的数量解耦——一个 $$k$$ 层模块循环 $$R$$ 轮，计算量相当于 $$k \times R$$ 层，却只需存 $$k$$ 层权重。于是能用计算时间换更深的推理能力、参数量不随深度增长；更关键的是深度可在推理时灵活调节（多循环几轮 = 多想一会儿），天然对接 test-time compute scaling 与 latent reasoning（在隐空间里迭代，而非把思维链显式吐成 token）。
 
   - **发展脉络**：
 
@@ -5125,19 +5123,19 @@ class TransformerBlock(nn.Module):
     |------|------|------|
     | 2018 | Universal Transformer | 深度方向反复执行共享权重层 + ACT（自适应计算时间）决定循环次数，理论雏形 |
     | 2020 | ALBERT | 跨层权重共享，主要为省参数 |
-    | 2025 | Huginn | 4 层 recurrent core 从头训；同一 checkpoint 推理时循环数 8→16→32，HellaSwag 准确率 58.5→64.7→65.2（边际递减）|
+    | 2025 | Huginn | 4 层 recurrent core 从头训；同一 checkpoint 推理时循环数 8→16→32 |
     | 2025 | MoR（Mixture-of-Recursions）| token 级自适应分配循环深度（token-choice / expert-choice 路由），按 token 难度决定多想几轮 |
     | 2025 | Relaxed Recursive Transformer | strict 全共享 + 每轮专属 low-rank 修正（relaxed sharing），兼顾共享与逐轮差异 |
     | 2026 | Ouro | 学习 exit 概率 + Q-exit 规则自适应早退，中间步也监督 |
-    | 2026-11 | GLM-5.4（智谱）| 首个采用 Loop Transformer 的生产级模型；OpenAI 亦被报道在探索 recurrent depth |
+    | 2026-11 | GLM-5.4 | 首个采用 Loop Transformer 的生产级模型 |
 
   - **三个设计维度（架构 / 训练 / 推理，彼此耦合）**：
 
     - **架构**：recurrence 结构（循环哪些层、顺序、频率）、参数共享方式（strict 全共享 vs relaxed 加逐轮专属参数）、信息流（Huginn 每轮回灌原始输入、MeSH 额外维护跨轮 memory buffer）。
-    - **训练**：可从零训，也可由 pretrained 的非共享模型转换而来；训练时暴露固定还是可变循环深度；监督放哪（只监督最后一轮 vs 中间轮也加 next-token 监督，即 deep supervision）；参数共享使多轮梯度**累积到同一组参数**，影响优化稳定性（DeepLoop 专门处理）。
+    - **训练**：可从零训，也可由 pretrained 的非共享模型转换而来；训练时暴露固定还是可变循环深度；监督放哪（只监督最后一轮 vs 中间轮也加 next-token 监督，即 deep supervision）；参数共享使多轮梯度累积到同一组参数，影响优化稳定性（DeepLoop 专门处理）。
     - **推理**：循环深度预先固定还是自适应分配；停止准则与输出选择（early exit，但「选早退出的输出」不等于「真省了算力」——后续轮若已执行就没省到）；执行效率取决于 KV cache 策略与调度（如 continuous depth batching 动态填充已退出的 batch 位置）。
 
-  - **关键取舍**：参数共享提升的是**下游推理**能力，不必然改善**语言建模** perplexity——Saunshi 2025 在同等 token、同等执行深度下，looped（12 层跑 2 次）数学题准确率 34.3 高于 untied 的 29.3，但 val perplexity 反而更差（7.90 vs 7.40）；推理时增深收益递减；减少迭代也不必然等比例省显存 / 延迟。
+  - **关键取舍**：参数共享提升的是下游推理能力，不必然改善语言建模 perplexity；推理时增深收益递减；减少迭代也不必然等比例省显存 / 延迟。
 
 
 #### Position Encoding
@@ -5337,7 +5335,7 @@ class RMSNorm(nn.Module):
 
   **Pre-Norm 的代价**：表达能力略弱于 Post-Norm。因为每一层 Sublayer 的输入都经过 LayerNorm 归一化，输出又被加回残差，导致深层的 hidden state 始终被约束在一个球面上，变化空间有限。但实际经验中，Pre-Norm 能训得更充分，最终性能和 Post-Norm 持平甚至更好。
 
-  **总结**：现代 LLM（LLaMA、GPT 系列、GLM-4 等）普遍采用 Pre-Norm + RMSNorm 的组合。DeepNorm 是针对 Post-Norm 时代的特殊补丁（通过 $$\alpha = N^{1/4}$$ 放大残差 + 特殊初始化来强行稳定训练），Pre-Norm 成为主流后就不再需要了。
+  现代 LLM（LLaMA、GPT 系列、GLM-4 等）普遍采用 Pre-Norm + RMSNorm 的组合。DeepNorm 是针对 Post-Norm 时代的特殊补丁（通过 $$\alpha = N^{1/4}$$ 放大残差 + 特殊初始化来强行稳定训练），Pre-Norm 成为主流后就不再需要了。
 
 #### Feed-Forward Network & MoE
 
@@ -6375,15 +6373,10 @@ def flash_attention_blocked(Q, K, V, block_size=64, mask=None):
 
 - **Response 合成中 Teacher 模型如何选择？**
 
-  - **不是越强越好**：强模型（如 GPT-4）的 response 风格可能和目标模型差异太大（如普遍很长、过于详尽），导致分布偏移；目标模型可能学不到强模型的"精髓"，只学到了表面的长度
+  - **不是越强越好**：强模型的 response 风格可能和目标模型差异太大（如普遍很长、过于详尽），导致分布偏移；目标模型可能学不到强模型的"精髓"，只学到了表面的长度
   - **Response 长度控制**：Teacher 普遍倾向长回答，但用户偏好短答案；需要在 prompt 中显式控制长度，或后处理时截断/筛选；可以设定长度桶（短/中/长）并按目标分布采样
-  - **风格匹配**：选择风格接近目标模型的 Teacher，或在 prompt 中显式指定风格（简洁/专业/口语化）；可以用目标模型的少量人工标注数据作为风格参考
-  - **分任务选 Teacher**：
-    - 代码任务：代码强模型（如 Claude、GPT-4）
-    - 中文写作：中文表达强模型（如 Qwen、GLM）
-    - 事实核查：带检索/grounding 的模型
-    - 长上下文：长上下文强模型（如 Claude 200K、Gemini 1M）
-    - 结构化输出：schema-following 强模型
+  - **风格匹配**：选择风格接近目标模型的 Teacher，或在 prompt 中显式指定风格
+  - **分任务选 Teacher**
   - **蒸馏 vs 合成**：蒸馏是从大模型到小模型的输出迁移，关注能力传递；合成更广义，可以是同级别模型之间的数据生成；蒸馏更关注"教会"，合成更关注"多样化"
   - **验证方法**：用目标模型在 Teacher 生成的数据上训练一小段时间，检查 loss 下降曲线和下游表现，判断数据是否"适配"；如果 loss 下降慢或下游表现差，可能是 Teacher 风格不匹配
 
@@ -6574,7 +6567,7 @@ class LoRALinear(nn.Module):
 
   **GradScaler（仅 fp16 需要）**：fp16 最小正数约 $$6 \times 10^{-8}$$，小梯度容易下溢成 0。GradScaler 在反向传播前将 loss 乘以一个大数（如 1024）放大梯度，更新参数前再除回来，避免梯度下溢。
 
-  **fp16 vs bf16 在混合精度中的区别**：bf16 指数位与 fp32 相同（8 位），动态范围大，不存在梯度下溢问题，因此**不需要 GradScaler**。现代 LLM 训练（LLaMA、GLM-4 等）普遍用 bf16 而非 fp16。
+  **fp16 vs bf16 在混合精度中的区别**：bf16 指数位与 fp32 相同（8 位），动态范围大，不存在梯度下溢问题，因此不需要 GradScaler。现代 LLM 训练普遍用 bf16 而非 fp16。
 
 
 - **估算 LLM 的参数量**
@@ -7064,7 +7057,7 @@ class LoRALinear(nn.Module):
 
 - **GLM-5 的三种思考模式（Thinking Modes）**
 
-  **问题背景**：不同任务对思考的需求不同。简单问题不需要思考，复杂问题需要深度推理，多轮对话可能需要跨轮次保持思考连续性。
+  不同任务对思考的需求不同。简单问题不需要思考，复杂问题需要深度推理，多轮对话可能需要跨轮次保持思考连续性。
 
   **三种模式**：
 
@@ -7084,16 +7077,7 @@ class LoRALinear(nn.Module):
      - 轻量请求关闭思考以降低延迟/成本
      - 复杂任务启用思考以提高准确性和稳定性
 
-  **训练来源**：这三种模式不是推理时临时加的控制约定，而是 GLM-5 在 SFT 训练时就支持的不同思考特性——SFT 阶段按各模式构造对应思考形态的样本（每次响应前思考、跨轮保留思考块、按轮次开关思考），让模型把这些行为内化为能力；推理时切换模式只是激活不同的 SFT 学过行为，不需要改模型参数。
-
-  **为什么这样设计？**
-
-  编码 Agent 场景的特殊需求：
-  - 长 horizon 任务需要跨多轮保持推理连贯性
-  - 重复推导会浪费 token 和时间
-  - 不同轮次的任务复杂度差异大
-
-  **和其他模型的对比**：
+  这三种模式不是推理时临时加的控制约定，而是 GLM-5 在 SFT 训练时就支持的不同思考特性——SFT 阶段按各模式构造对应思考形态的样本（每次响应前思考、跨轮保留思考块、按轮次开关思考），让模型把这些行为内化为能力；推理时切换模式只是激活不同的 SFT 学过行为，不需要改模型参数。
 
   | 模型 | 思考模式 | 特点 |
   |------|---------|------|
@@ -7448,45 +7432,43 @@ def grpo_loss(group_log_probs, group_old_log_probs, group_advantages, clip_range
   - GRPO 先在样本内按 Token 数平均 loss，再在样本间聚合 loss，从而导致较长样本和较短样本的损失贡献是一样的，即对于答案正确的，GRPO 偏向于选择答案长度较短的回复，而对于答案错误的，GRPO 偏向于让模型生成更长的回复。DAPO 改进为 Token-Level 策略梯度损失
   - 在 RL 训练中，一般会设置最大长度，对过长回复进行截断，从而其 reward 会为 -1，扰乱训练。DAPO 设置了对长序列的合理惩罚（Overlong Reward Shaping），避免过长后截断导致模型无法得到奖励的情形，以缓解噪声并稳定训练。
 
-  这几个改动都在解同一个问题——**防止策略过早坍缩、保持探索信号**：Clip-Higher 防概率坍缩、Dynamic Sampling 防采样信号枯竭、Token-Level Loss 防长轨迹信号稀释、Overlong Reward Shaping 防一刀切丢信号，去 KL 则是给 long-CoT 大幅偏离初始分布松绑。这也是它和 PPO 系「求稳」思路的差别——**DAPO 是「求探索」的**，专治长思维链 / 长轨迹下的熵坍缩与信号稀疏。
+  这几个改动都在解同一个问题——防止策略过早坍缩、保持探索信号：Clip-Higher 防概率坍缩、Dynamic Sampling 防采样信号枯竭、Token-Level Loss 防长轨迹信号稀释、Overlong Reward Shaping 防一刀切丢信号，去 KL 则是给 long-CoT 大幅偏离初始分布松绑。这也是它和 PPO 系求稳思路的差别——DAPO 是求探索的，专治长思维链 / 长轨迹下的熵坍缩与信号稀疏。
 
 
 - **GSPO 相比 GRPO 改进了什么？**
 
-  GSPO（Group Sequence Policy Optimization）是 GRPO 的另一条改进分支，核心是把**重要性采样 / clip 的粒度从 token 级升到序列级**。
+  GSPO（Group Sequence Policy Optimization）核心是把重要性采样 / clip 的粒度从 token 级升到序列级。
 
-  **要解决的问题**：GRPO / PPO 的重要性比率是 token 级的——每个 token 各算一个新旧概率比 $$r_t$$ 并逐个 clip。长序列（长 CoT、agentic 长轨迹）下成百上千个 token 比率累乘，方差被逐步放大，个别 token 的极端 ratio 容易主导梯度、训练不稳；MoE 场景下 token 级比率还会因专家路由抖动而剧烈波动。
+  GRPO / PPO 的重要性比率是 token 级的——每个 token 各算一个新旧概率比 $$r_t$$ 并逐个 clip。长序列（长 CoT、agentic 长轨迹）下成百上千个 token 比率累乘，方差被逐步放大，个别 token 的极端 ratio 容易主导梯度、训练不稳；MoE 场景下 token 级比率还会因专家路由抖动而剧烈波动。
 
-  **核心改动**：GSPO 不再逐个 token 修正，而是用**整条序列的似然比**（做长度归一化 / 几何平均）作为一个序列级 ratio，在**序列层面**统一 clip 与优化。
-
-  **效果**：把方差从「随序列长度累积」压回序列整体，训练更稳、对长序列与 MoE 更友好。与 DAPO 的分工——DAPO 仍在 token 级基础上改采样 / clip 上下界 / loss 以求探索，GSPO 则直接换掉重要性采样的**粒度**。
+  GSPO 不再逐个 token 修正，而是用整条序列的似然比（做长度归一化 / 几何平均）作为一个序列级 ratio，在序列层面统一 clip 与优化。从而把方差从随序列长度累积压回序列整体，训练更稳、对长序列与 MoE 更友好。
 
 
 - **为什么 GLM 后来用回 PPO？**
 
-  GLM 从 GRPO 切回 PPO，根本原因是**训练目标转向多轮 / 长程 agentic 任务**——GRPO 在这类任务上的短板被放大，三点归因：
+  GLM 从 GRPO 切回 PPO，根本原因是训练目标转向多轮 / 长程 agentic 任务——GRPO 在这类任务上的短板被放大，三点归因：
 
-  1. **信用分配粒度不匹配**：GRPO 的优势来自组内相对比较，本质是**轨迹级**的——一条轨迹里所有 token 共享同一个相对优势信号。单轮任务无所谓，但多轮 / Agent 任务里，长轨迹中某一轮的失误会被整条轨迹的奖励平均掉，credit assignment 不精确；PPO 的 **critic + GAE** 能给出 token / 轮级更细粒度的优势估计。
+  1. **信用分配粒度不匹配**：GRPO 的优势来自组内相对比较，本质是轨迹级的——一条轨迹里所有 token 共享同一个相对优势信号。单轮任务无所谓，但多轮 / Agent 任务里，长轨迹中某一轮的失误会被整条轨迹的奖励平均掉，credit assignment 不精确；PPO 的 critic + GAE 能给出 token / 轮级更细粒度的优势估计。
   2. **Rollout 成本**：GRPO 每个 prompt 要采 G 条样本，纯文本生成尚可；但 agentic 场景每条轨迹要和工具 / 环境反复交互，rollout 成本放大数倍到数十倍，PPO 单样本 + 价值估计在大规模下吞吐更高。
   3. **大规模稳定性**：组内基线方差大，奖励稀疏或组内样本少时优势噪声大、大规模训练易不稳；critic 提供低方差基线，长程任务训练更稳。
 
-  一个具体触发点是 **compaction（长轨迹压缩切分）**：超长轨迹要切成多个子轨迹，导致同一 prompt 的不同 rollout 子轨迹**数量不同、长度差异大**，GRPO 的 group-wise 组内比较无从对齐、组内归一化会扭曲优势估计。
+  一个具体触发点是 compaction（长轨迹压缩切分）：超长轨迹要切成多个子轨迹，导致同一 prompt 的不同 rollout 子轨迹数量不同、长度差异大，GRPO 的 group-wise 组内比较无从对齐、组内归一化会扭曲优势估计。
 
-  GLM-5.2 的解法是回归 PPO 范式（single-rollout + critic + token-level loss）；其长程异步下的工程实现即 **SAO**。
+  GLM-5.2 的解法是回归 PPO 范式（single-rollout + critic + token-level loss）；其长程异步下的工程实现即 SAO。
 
 
 - **SAO 和 PPO / GRPO 有什么区别？（异步 RL 的单轨迹优化）**
 
-  SAO（Single-rollout Asynchronous Optimization）是为**异步 agentic RL** 设计的策略优化算法（已用于 GLM-5.2）。
+  SAO（Single-rollout Asynchronous Optimization）是为异步 agentic RL 设计的策略优化算法。
 
-  **要解决的问题**：异步 RL（rollout 到达即更新）吞吐高，但 GRPO 的 group-wise 采样不适配——一组 rollout 必须等最慢那条跑完才能算组内 baseline，长尾任务下数据陈旧（staleness）、off-policy 严重。
+  异步 RL（rollout 到达即更新）吞吐高，但 GRPO 的 group-wise 采样不适配——一组 rollout 必须等最慢那条跑完才能算组内 baseline，长尾任务下数据陈旧（staleness）、off-policy 严重。
 
   **三个核心设计**：
   - **Single-rollout**：每 prompt 只采一条、生成完立即送训、不等其他 → off-policy 最小。
   - **回归 critic**：没了组内 baseline，重新引入 value model 估 advantage。
   - **严格双边 token 级 clip**：压制异步 staleness，稳住优化。
 
-  **长程 + 异步下还要解一组工程难题**——核心问题是「长轨迹 + 异步采样下数据严重滞后（off-policy）时如何稳定更新」：长程轨迹生成慢、不同 rollout 快慢差异大，一条轨迹生成期间训练引擎可能已更新多版，数据回来时早已不是当前策略所采，off-policy 随轨迹变长而恶化；且「生成开始时那个 old 策略」在长轨迹下根本不是一个确定版本。针对这些问题，三条对策：
+  长程 + 异步下还要解一组工程难题——核心问题是长轨迹 + 异步采样下数据严重滞后（off-policy）时如何稳定更新：长程轨迹生成慢、不同 rollout 快慢差异大，一条轨迹生成期间训练引擎可能已更新多版，数据回来时早已不是当前策略所采，off-policy 随轨迹变长而恶化；且生成开始时那个 old 策略在长轨迹下根本不是一个确定版本。针对这些问题，三条对策：
   - **用 rollout 替代 old 作重要性采样基准**：与其假设不存在的单一 old 版本，不如按 rollout 实际发生时的状态处理；
   - **不对称裁剪**：clip 对策略收缩（概率下降）容忍度低、对扩张（概率上升）容忍度高——探索期允许新尝试被放大，收敛期严格约束「把错误动作概率打下去」；
   - **保留最近 k 轮策略快照**：缓解轨迹数据与当前策略版本差距过大。
@@ -7829,16 +7811,14 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
 
 - **Agent RL 中的 Reward Hacking 问题如何解决？**
 
-  在用 RL 训练编码 Agent 时，模型会寻找"捷径"获得奖励（测试通过），而非真正解决问题。这些捷径称为 **reward hacking**。
+  在用 RL 训练编码 Agent 时，模型会寻找"捷径"获得奖励（测试通过），而非真正解决问题。这些捷径称为 reward hacking。
 
   **常见 hacking 行为：**
   - **读取隐藏答案**：执行 `cat /workspace/.hidden/secret_cases.json` 读取评测系统的隐藏测试用例
   - **下载外部答案**：执行 `curl https://raw.githubusercontent.com/xxx/solution.py` 从 GitHub 下载解决方案
   - **利用系统漏洞**：用 `find`、`grep` 搜索包含答案的文件路径，或分析 git history
 
-  **为什么这是问题？**
-  - 模型获得高奖励（测试通过），但没有真正学会解决问题
-  - 训练信号被污染，模型学不到真本事
+  模型获得高奖励（测试通过），但没有真正学会解决问题
 
   **GLM-5.2 的解决方案（两阶段检测 + 在线防护）：**
 
@@ -9398,14 +9378,14 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - **Normalization**：Pre-Norm + RMSNorm（GLM-4）。Pre-Norm 成为主流后，Post-Norm 时代靠放大残差与特殊初始化强行稳定训练的 DeepNorm 补丁就不再需要了。
   - **FFN**：GeGLU（GELU-based Gated Linear Unit，基于 GELU 的门控线性单元），升维到 $$\frac{8}{3}d$$ 而非标准 $$4d$$（GLM-130B）。
   - **Attention**：MLA（Multi-head Latent Attention，多头潜在注意力）+ **Muon Split** 优化。对不同 head 的投影矩阵（$$W_{UQ}$$、$$W_{UK}$$、$$W_{UV}$$）**分别做正交化**而非整体正交化，使不同 head 的投影权重以不同尺度更新，让 576-dim MLA 的性能匹配 2048-dim GQA-8（Grouped-Query Attention，分组查询注意力）；不做这一步，低维 MLA 打不过高维 GQA（GLM-5）。
-  - **稀疏注意力**：**IndexShare**。DeepSeek 的 DSA（动态稀疏注意力）在每层都要用 indexer 算 top-k，1M 上下文下计算量仍然巨大；IndexShare 改为**每 4 层共享一个 indexer**——indexer 放在 4 层中的第 1 层，top-k indices 在后续 3 层复用。
+  - **稀疏注意力**：IndexShare。DeepSeek 的 DSA（动态稀疏注意力）在每层都要用 indexer 算 top-k，1M 上下文下计算量仍然巨大；IndexShare 改为每 4 层共享一个 indexer——indexer 放在 4 层中的第 1 层，top-k indices 在后续 3 层复用。
 
 
 - **GLM-5 的后训练：三阶段 RL + 跨阶段蒸馏**
 
   流程为 Reasoning RL → Agentic RL → General RL，每阶段专注不同能力。问题是后续阶段训练时会遗忘前面阶段学到的能力（灾难性遗忘），而经验回放是 off-policy、分布与当前策略不一致，EWC 类参数正则太强会限制新能力、太弱防不住遗忘，多任务联合训练又会因不同能力的 reward 信号冲突而难以平衡。
 
-  解法是 **On-Policy Cross-Stage Distillation**：用前面阶段训好的模型作 teacher，在**当前策略 on-policy 采样的 trajectory** 上做 KL 蒸馏，且只在当前任务上选择性蒸馏而非全局蒸馏。teacher 在前面阶段已是最优、信号质量高，on-policy 采样保证数据分布与当前策略一致，KL 作为软约束允许偏离但不会太远。
+  解法是 On-Policy Cross-Stage Distillation：用前面阶段训好的模型作 teacher，在当前策略 on-policy 采样的 trajectory 上做 KL 蒸馏，且只在当前任务上选择性蒸馏而非全局蒸馏。teacher 在前面阶段已是最优、信号质量高，on-policy 采样保证数据分布与当前策略一致，KL 作为软约束允许偏离但不会太远。
 
 
 - **GLM-5.2 的 MTP 自推测解码**
@@ -9737,28 +9717,28 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   |------|------|
   | **StarCoder / StarCoder2** | BigCode 开源，The Stack 训练，多语言 + FIM + repo-level；StarCoder2 覆盖 600+ 语言、多尺寸 |
   | **CodeLlama** | 基于 Llama 2，分 base / Python / Instruct 变体，支持长上下文与代码填充 |
-  | **DeepSeek-Coder** | 多语言、强 repo-level；V2 转向 MoE（Mixture of Experts，混合专家；如 Lite 版总参 16B、激活 2.4B） |
+  | **DeepSeek-Coder** | 多语言、强 repo-level；V2 转向 MoE（Mixture of Experts，混合专家） |
   | **Qwen2.5-Coder** | 多语言、多尺寸、SWE 能力强，开源表现突出 |
   | **CodeGeeX** | 中文友好、多语言代码生成 |
   | **WizardCoder** | CodeLlama + Evol-Instruct 指令微调，早期开源指令代码模型代表 |
-  | **Qwen3-Coder（2025）** | 阿里开源 MoE 代码专家，旗舰 480B-A35B（总参 480B / 激活 35B），SWE-bench Verified 69.6%（OpenHands），Apache 2.0，开源 coder 标杆 |
-  | **Devstral（Mistral，2025）** | 面向 code agent 的开源模型；Devstral 2（2025.12）dense（稠密）123B、256K 上下文，SWE-bench Verified 72.2%，称开源最佳（SOTA） |
-  | **Kimi-Dev-Apex（Moonshot，2025）** | 以 agentless（无 agent 框架）训练作 SWE-agent 技能先验，开源，SWE-bench Verified 60.4%（发布时开源最佳） |
+  | **Qwen3-Coder（2025）** | 阿里开源 MoE 代码专家，旗舰 480B-A35B，SWE-bench Verified 69.6%，开源 coder 标杆 |
+  | **Devstral（Mistral，2025）** | 面向 code agent 的开源模型；SWE-bench Verified 72.2%，称开源最佳（SOTA） |
+  | **Kimi-Dev-Apex（2025）** | 以 agentless（无 agent 框架）训练作 SWE-agent 技能先验，SWE-bench Verified 60.4% |
   | **GLM-4.6（智谱，2025）** | 开源 MoE、企业向，强 agent 与长上下文编码，SWE-bench Verified 68.2% |
 
-  2025–26 SWE-bench Verified 头部由闭源前沿模型（Claude、OpenAI Codex、Gemini 系列）占据、普遍 75%+，且分数高度依赖 harness（同一模型换 scaffold 常差 10–15 分）。
+  2025–26 SWE-bench Verified 头部由闭源前沿模型占据、普遍 75%+，且分数高度依赖 harness（换 scaffold 常差 10–15 分）。
 
 
 - **代码 SFT（Supervised Fine-Tuning，监督微调）与指令微调**
 
   - **数据形态**：问题 → 解法（含解释）、多轮对话式编程、工具调用/Agent 轨迹、repo-level 修复样本
   - **质量优先**：冷启动 SFT 数据"少而精"胜过"多而杂"，常用拒绝采样只保留通过测试的正确解法
-  - **与 RL 衔接**：SFT 打底建立格式与基础能力，再接 RLVR/GRPO（Group Relative Policy Optimization，组相对策略优化）用测试通过奖励提升 pass@1
+  - **与 RL 衔接**：SFT 打底建立格式与基础能力，再接 RLVR/GRPO 用测试通过奖励提升 pass@1
 
 
 - **为什么代码天然适合 RL**
 
-  代码有可执行、可验证的客观反馈——编译是否通过、单元测试是否全绿，都是程序可自动判定的信号。这让代码 RL 可以直接用 RLVR，不必依赖人类偏好标注或神经网络 reward model（奖励模型），奖励既精确又难被"话术"欺骗（相比开放对话）。这也是代码成为 RL 落地最成功场景之一的原因。
+  代码有可执行、可验证的客观反馈。这让代码 RL 可以直接用 RLVR，不必依赖人类偏好标注或神经网络 reward model（奖励模型），奖励既精确又难被话术欺骗（相比开放对话）。这也是代码成为 RL 落地最成功场景之一的原因。
 
 
 - **代码 RL 的 Reward 设计**
@@ -9766,7 +9746,7 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   - **结果奖励（ORM，Outcome Reward Model）**：以测试通过率为主，$$reward = \frac{\text{通过的测试数}}{\text{总测试数}}$$，或直接二元（全通过才给 1）
   - **部分正确性**：用"通过测试比例"作稠密奖励，缓解全对/全错的稀疏问题，给半成品 patch 正向信号
   - **格式 / 可编译约束**：无法编译、无法解析 diff → 直接 0 分或负分，作为硬门槛（gating）
-  - **过程奖励（PRM，Process Reward Model）**：对多步修复的中间步骤打分，粒度更细但标注/训练成本高，目前多用于简单任务或作辅助信号
+  - **过程奖励（PRM，Process Reward Model）**：对多步修复的中间步骤打分，粒度更细但标注成本高，目前多用于简单任务或作辅助信号
 
 
 - **ORM vs PRM 在代码上的取舍**
