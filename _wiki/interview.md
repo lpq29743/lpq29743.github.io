@@ -9791,6 +9791,91 @@ def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
   repository-level 代码 RL 需要可执行的 rollout 环境（容器 + 测试）。代表工作如 SWE-Gym（提供大规模真实 Python SE 任务环境用于训练 agent）、Agent-RLVR（用 RLVR 训练 SE agent，并复用其数据训练 test-time reward model）。环境搭建与 rollout 吞吐（异步执行）是主要工程瓶颈。
 
 
+### Image Generation
+
+- **当前主流图像生成模型有哪些？各自的差异化能力和技术亮点是什么？**
+
+  分两层回答：先横向看整体格局（有哪些模型、各自的差异化定位），再纵向剖析代表模型的关键技术亮点。
+
+  **一、整体格局：主流模型与差异化定位**
+
+  | 模型 | 厂商 | 差异化能力 | 开源权重 |
+  | --- | --- | --- | --- |
+  | Nano Banana Pro（Gemini 3 Pro Image） | Google | 原生多模态、对话式迭代编辑、角色一致性最强、最高 4K、多语言文字渲染、依托 Gemini 3 Pro 世界知识 grounding | 否 |
+  | GPT Image（GPT-Image-2.5） | OpenAI | 对话式生成 + 编辑、原生文字渲染、依托 GPT 世界知识、多模态自回归 + 扩散解码（前代 gpt-image-1 已于 2026.10 下线） | 否 |
+  | Midjourney V7 | Midjourney | 艺术性与美学风格化标杆，画面质感、氛围、构图领先 | 否 |
+  | Seedream 4.0 | 字节跳动 | 生成 + 编辑统一架构、知识生图与复杂推理、多图参考一致性、强文字渲染、最高 4K、出图快 | 否 |
+  | FLUX.2 | Black Forest Labs | Rectified Flow Transformer、多参考 + 编辑、SOTA 开源权重（dev 32B / klein 4B） | 是（dev / klein） |
+  | Qwen-Image / 2.0 | 阿里巴巴 | 20B MMDiT、中英文文字渲染最强、精确编辑、超长文字（1K token）信息图 / PPT 直出 | 是 |
+  | HunyuanImage 3.0 | 腾讯 | 全球最大开源文生图（80B MoE / 激活 13B）、原生多模态自回归统一理解与生成 | 是 |
+
+  差异维度可归纳为：文字渲染 / 指令遵循与对话式编辑 / 角色与多图一致性 / 美学画质 / 世界知识 grounding / 开源可私有化。此外还有主打设计排版与矢量的 Ideogram v3、Recraft V3，主打写实的 Google Imagen 4，以及老牌开源的 Stable Diffusion / SDXL / SD3.5。可获取性上，Nano Banana Pro 走 Gemini App / AI Studio、GPT Image 走 ChatGPT / API、Midjourney 走订阅、Seedream 走火山方舟 API；开源侧 FLUX.2 / Qwen-Image / HunyuanImage 可私有化部署与二次微调。
+
+  **二、技术亮点：代表模型深剖**
+
+  表格是横向速览。当前技术前沿正收敛到三条主线，且各有代表模型引领——**原生多模态统一（理解驱动生成）**（把世界知识与对话式迭代编辑融进生成，一个模型统一 T2I / 编辑 / 多参考，代表 Nano Banana Pro、HunyuanImage 3.0）、**开源可私有化的 frontier 规模**（打破闭源垄断、支持私有部署与二次定制，代表 FLUX.2、HunyuanImage 3.0、Qwen-Image）、**生成-编辑统一与精准文字渲染**（同架构吃下生成与编辑、中英文文字 / 版式直出，代表 Seedream 4.0、Qwen-Image）。下面据此纵向深剖三个代表模型的关键技术：
+
+  - **Nano Banana Pro（Google / Gemini 3 Pro Image）**：Google 2025.11 发布、基于 Gemini 3 Pro 的旗舰图像生成与编辑模型（前代 Nano Banana = Gemini 2.5 Flash Image）。主线是**原生多模态、理解驱动生成**——不是孤立的文生图，而是把 Gemini 的世界知识、推理与对话能力接进生成，用自然语言多轮迭代地“改图”。
+    - **对话式编辑与角色一致性**：支持基于上下文的迭代编辑（改局部、换背景、调光照而不重画整图），角色 / 主体跨图跨轮保持一致，是当前公认一致性与可控编辑最强的闭源模型之一。
+    - **文字渲染与世界知识 grounding**：多语言（含中英文）精准文字渲染、最高 4K；能依世界知识生成信息图 / 图表 / 真实场景（“知道”事物该长什么样），并具备 studio 级打光与景深控制。
+    - **短板**：闭源、绑定 Gemini 生态，不可私有化；高速迭代下老版本（Nano Banana / Gemini 2.5 Flash Image）逐步下线。
+
+  - **FLUX.2（Black Forest Labs）**：BFL 2025.11 发布的新一代图像模型家族，含 [pro] / [flex] / [dev]（32B 开源权重）/ [klein]（4B）。主线是 **Rectified Flow Transformer + 开放权重的 frontier 质量**。
+    - **架构**：整流流（Rectified Flow）Transformer，质量 / 速度 / 可控性兼顾；[dev] 32B 开放权重，是当时最强开源图像生成 + 编辑模型，[klein] 4B 面向端侧 / 低算力。
+    - **多参考与编辑**：支持多参考图（multi-reference）绑定主体 / 风格，延续 FLUX.1 Kontext 的上下文编辑能力，做精准局部编辑而不漂移。
+    - **开源可私有化（关键差异）**：dev / klein 开放权重，利于私有部署、LoRA / 微调与生态扩展，是对抗闭源（Midjourney / Nano Banana）的开源主力。
+    - **短板**：顶级质量仍偏向 [pro] / [flex] 闭源 API；纯文字渲染（尤其中文长文本）弱于 Qwen-Image / Seedream。
+
+  - **HunyuanImage 3.0（腾讯混元）**：腾讯 2025.09 开源的**全球最大文生图模型**（80B 总参 / 推理激活约 13B 的 MoE）。主线是**在自回归框架内统一多模态理解与生成**（Transfusion 式），而非独立扩散模型。
+    - **原生多模态统一**：把图像生成、编辑与理解统一进一个自回归框架，理解能力反哺生成（指令遵循、世界知识），文生图 / 图生图效果对标领先闭源模型。
+    - **MoE 架构**：80B 总参、激活约 13B，以稀疏专家在“最大开源规模”与“可推理成本”间取平衡；开源权重 + 技术报告，适合私有化与二次定制。
+    - **短板**：模型巨大、部署门槛高；作为开源模型，精细美学风格化不及 Midjourney、文字渲染不及 Qwen-Image 专精。
+
+
+#### Data
+
+- **图像生成的数据怎么准备？**
+
+  底层生成模型吃的是海量**图文对**，其质量与标注精度直接决定 prompt 遵循、文字渲染与美学上限。
+
+  - **来源与规模**：web 爬取的大规模图文对（LAION 级别，O(1B) 量级）、授权 / 版权数据集、合成数据；来源直接决定版权合规风险（Stability / Midjourney 训练数据诉讼是前车之鉴）。
+  - **提纯流水线**：**去重**（perceptual hash / embedding 近重）→ **质量过滤**（美学评分器、清晰度、NSFW / 水印过滤、CLIP score 图文对齐筛）→ **recaption**（用 VLM 重写细粒度 caption，覆盖主体 / 属性 / 空间关系 / 风格 / 文字，是提升 prompt 遵循与文字渲染的关键，DALL·E 3 / FLUX / Qwen-Image 均重度依赖）。
+  - **文字渲染专项数据**：收集含密集文字的图像（海报 / 文档 / UI / 表格）+ OCR 标注，是中英文文字与版式渲染能力的专门来源。
+  - **后训练 / 偏好数据**：人类偏好对（用于 RLHF / DPO 对齐美学与指令遵循）、指令编辑数据（image–edit 配对，训练对话式 / 精准编辑）。
+
+
+#### Evaluation
+
+- **图像生成怎么评测？**
+
+  分自动指标、组合 / 文字专项 benchmark、人工偏好三层；因图像质量高度主观，最终以人工竞技场为准。
+
+  | 维度 | Benchmark / 指标 | 说明 |
+  | --- | --- | --- |
+  | 分布质量 | FID / KID | 生成分布与真实分布距离，需大样本，对单图无意义 |
+  | 图文对齐 | CLIP score | 图文语义匹配，测不出文字正确性与细粒度属性 |
+  | 组合生成 | GenEval / DPG-Bench / T2I-CompBench | 属性绑定、空间关系、计数、复杂 prompt 遵循 |
+  | 文字渲染 | LongText-Bench / AnyText 类 OCR 指标 | 中英文长文本、小字渲染准确率（OCR 校验） |
+  | 编辑质量 | GEdit-Bench / ImgEdit | 指令编辑的准确性与一致性 |
+  | 人类偏好 | ImageReward / HPS v2 / PickScore；竞技场（Artificial Analysis Image Arena、LMArena） | 与人工偏好相关性，最终金标准 |
+
+  自动指标局限：FID 需大样本、CLIP 测不出文字与细粒度组合，故美学与可用性仍以大规模人工成对偏好（竞技场 ELO）为准。
+
+
+#### Key Challenges
+
+- **图像生成的核心挑战有哪些？**
+
+  - **精准文字渲染**：中英文、长文本、小字、多行版式仍易错字 / 糊字，是信息图 / 海报 / UI 落地的最大门槛（Qwen-Image / Seedream / Nano Banana Pro 主攻）。
+  - **组合性与指令遵循**：多主体、属性绑定、空间关系、精确计数在复杂 prompt 下不稳定。
+  - **角色 / 主体一致性**：跨图、多图参考、IP 角色保持一致（面部 / 服装 / 比例不漂移）。
+  - **高分辨率与结构畸变**：手部 / 肢体 / 文字在高清放大下的结构正确性，以及 4K 一致生成。
+  - **可控性与编辑不漂移**：精确布局（ControlNet 类）、参考图局部编辑时保持其余内容与身份稳定。
+  - **版权、deepfake 与内容合规**：训练数据版权、生成内容归属、名人 / NSFW 治理，需水印溯源（C2PA）与审核兜底。
+  - **推理成本与加速**：扩散蒸馏（几步 / 一步生成）、latent 一致性、flow matching 少步采样降本提速。
+  - **理解与生成统一**：避免理解 / 生成割裂，用原生多模态（自回归或统一架构）让世界知识反哺生成。
+
+
 ### Video Creation
 
 - **当前主流视频生成模型有哪些？各自的差异化能力和技术亮点是什么？**
