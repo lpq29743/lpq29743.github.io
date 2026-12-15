@@ -5775,6 +5775,8 @@ class SelfAttentionWithKVCache(nn.Module):
 
   - **PagedAttention（vLLM）**：借鉴 OS 虚拟内存分页，把 KV 切成固定大小 block 按需分配，消除连续预留造成的碎片，并支持 block 级共享。
   - **Prefix Cache**：多个请求共享相同前缀（如 system prompt）时复用其 KV，跳过重复 prefill。
+  - **缓存友好的上下文排布（提升 Prefix Cache 命中）**：Prefix Cache 按"最长公共前缀"匹配——前缀中任一 token 变动，该点之后的 KV 全部失效、需重算 prefill。因此应把稳定内容（system prompt、工具定义、few-shot 示例、固定知识）前置并固定，**动态内容尽可能靠后**（对话历史、时间戳、检索 / RAG 结果放尾部），让稳定前缀最大化、跨请求命中率最高。
+  - **缓存 vs 上下文压缩的权衡**：裁剪 / 压缩历史（如摘要旧对话、丢弃久远 token）能省 KV 显存，但会改动前缀内容、破坏已缓存前缀导致缓存失效重算。取舍原则：稳定前缀段尽量不压缩；确需压缩时优先压靠后的动态段，或把压缩结果（如摘要）固化成新的稳定前缀再缓存，避免每轮都让前缀漂移。
   - **KV Offload / 分级存储**：把不常用的 KV 从 HBM 下沉到 CPU 内存 / SSD（如 LMCache），需要时再换回，用带宽换显存。
   - **Persistent KV**：跨请求持久化保存 KV。DeepSeek-V4.1-Flash 借 CSA2 + CED 把 persistent KV 也压得很低。
 
