@@ -5041,7 +5041,7 @@ for epoch in range(num_epochs):
 
 - **ColBERT 的 Late Interaction 如何保留词级匹配？**
 
-  [ColBERT](https://arxiv.org/abs/2004.12832) 分别编码两侧，保留每个 token 的上下文向量。MaxSim 为每个查询 token 找最相似的文档 token，再对查询位置求和：$$s(q,d)=\sum_i\max_j q_i^\top d_j$$。例如“防水 跑鞋”两个词的最高相似度为 0.9 和 0.6，总分就是 1.5。文档可提前编码，代价是多向量索引占用更多空间，不能只做一次向量点积。
+  ColBERT 分别编码两侧，保留每个 token 的上下文向量。MaxSim 为每个查询 token 找最相似的文档 token，再对查询位置求和：$$s(q,d)=\sum_i\max_j q_i^\top d_j$$。例如“防水 跑鞋”两个词的最高相似度为 0.9 和 0.6，总分就是 1.5。文档可提前编码，代价是多向量索引占用更多空间，不能只做一次向量点积。
 
 
 - **如何判断检索瓶颈在关键词匹配、语义匹配还是重排？**
