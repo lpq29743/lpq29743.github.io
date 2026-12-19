@@ -5040,7 +5040,7 @@ for epoch in range(num_epochs):
 
 - **UserCF 和 ItemCF 有什么区别？为什么要抑制热门物品？**
 
-  UserCF 找行为相似的用户，推荐邻居喜欢的物品。ItemCF 从用户交互过的物品出发，找经常被同一批用户消费的物品。两个热门物品即使不相关也容易共现，可用交互用户集合的余弦相似度 $$|U_i \cap U_j|/\sqrt{|U_i||U_j|}$$ 归一化，并降低超活跃用户对共现的贡献。
+  UserCF 找行为相似的用户，推荐邻居喜欢的物品。ItemCF 从用户交互过的物品出发，找经常被同一批用户消费的物品。两个热门物品即使不相关也容易共现，可用交互用户集合的余弦相似度 $$\frac{\lvert U_i \cap U_j \rvert}{\sqrt{\lvert U_i \rvert \cdot \lvert U_j \rvert}}$$ 归一化，并降低超活跃用户对共现的贡献。
 
 
 - **矩阵分解和 Item2Vec 分别学到了什么？**
